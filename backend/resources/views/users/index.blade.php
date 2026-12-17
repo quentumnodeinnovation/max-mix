@@ -1,0 +1,1454 @@
+@extends('layouts.app')
+
+@section('title', 'Distributors & Users')
+@section('breadcrumb', 'Users & Account / Directory')
+@section('page_title', 'Distributors & User Access')
+
+@push('styles')
+<link rel="stylesheet" href="{{ asset('vendor/leaflet/leaflet.css') }}">
+<style>
+/* Map Action Button */
+.table-action-btn.action-map {
+    background: #F0F9FF;
+    border-color: #BAE6FD;
+    color: #0284C7;
+}
+.table-action-btn.action-map:hover {
+    background: #0284C7;
+    border-color: #0284C7;
+    color: #FFFFFF;
+    box-shadow: 0 4px 10px rgba(2, 132, 199, 0.28);
+}
+.map-chip-btn {
+    background: #EFF6FF;
+    border: 1px solid #BFDBFE;
+    color: #1D4ED8;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: 999px;
+    cursor: pointer;
+    line-height: 1.3;
+    transition: all 0.15s ease;
+}
+.map-chip-btn:hover {
+    background: #1D4ED8;
+    color: #FFFFFF;
+    border-color: #1D4ED8;
+}
+
+/* Pulsing Status Dots for Leaflet Map */
+.visit-dot-wrapper {
+    position: relative;
+    width: 26px;
+    height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+.visit-dot-wrapper .dot-pulse {
+    position: absolute;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    pointer-events: none;
+}
+.visit-dot-wrapper .dot-core {
+    position: absolute;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    border: 2px solid #FFFFFF;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    z-index: 3;
+}
+
+/* Green Dot (Approved) */
+.visit-dot-green .dot-core { background: #16A34A; }
+.visit-dot-green .dot-pulse {
+    background: rgba(22, 163, 74, 0.6);
+    animation: pulseGreenAnim 1.4s infinite ease-out;
+}
+
+/* Yellow Dot (Pending) */
+.visit-dot-yellow .dot-core { background: #EAB308; }
+.visit-dot-yellow .dot-pulse {
+    background: rgba(234, 179, 8, 0.7);
+    animation: pulseYellowAnim 1.4s infinite ease-out;
+}
+
+/* Red Dot (Cancelled / Rejected) */
+.visit-dot-red .dot-core { background: #DC2626; }
+.visit-dot-red .dot-pulse {
+    background: rgba(220, 38, 38, 0.65);
+    animation: pulseRedAnim 1.4s infinite ease-out;
+}
+
+@keyframes pulseGreenAnim {
+    0% { transform: scale(0.5); opacity: 1; box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.9); }
+    70% { transform: scale(2.4); opacity: 0.15; box-shadow: 0 0 0 16px rgba(22, 163, 74, 0); }
+    100% { transform: scale(2.8); opacity: 0; }
+}
+@keyframes pulseYellowAnim {
+    0% { transform: scale(0.5); opacity: 1; box-shadow: 0 0 0 0 rgba(234, 179, 8, 0.95); }
+    70% { transform: scale(2.4); opacity: 0.15; box-shadow: 0 0 0 16px rgba(234, 179, 8, 0); }
+    100% { transform: scale(2.8); opacity: 0; }
+}
+@keyframes pulseRedAnim {
+    0% { transform: scale(0.5); opacity: 1; box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.9); }
+    70% { transform: scale(2.4); opacity: 0.15; box-shadow: 0 0 0 16px rgba(220, 38, 38, 0); }
+    100% { transform: scale(2.8); opacity: 0; }
+}
+
+/* Distributor Base Marker Pin */
+.distributor-base-pin {
+    background: #0F172A;
+    color: #FFFFFF;
+    border: 2px solid #FFFFFF;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+    border-radius: 999px;
+    padding: 3px 8px;
+    font-size: 11px;
+    font-weight: 800;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+/* User Map Modal Dialog */
+.user-map-modal-dialog {
+    background: #FFFFFF;
+    border-radius: 20px;
+    width: 95vw;
+    max-width: 1200px;
+    height: 88vh;
+    max-height: 850px;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+    overflow: hidden;
+    animation: fadeIn 0.2s ease-out;
+}
+.user-map-modal-body {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+}
+.user-map-canvas-pane {
+    flex: 1;
+    position: relative;
+    height: 100%;
+}
+.user-map-details-pane {
+    width: 360px;
+    background: #FFFFFF;
+    border-left: 1px solid #E2E8F0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+@media (max-width: 900px) {
+    .user-map-modal-body { flex-direction: column; }
+    .user-map-details-pane { width: 100%; height: 260px; border-left: none; border-top: 1px solid #E2E8F0; }
+}
+
+.map-filter-chip {
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid #CBD5E1;
+    background: #F8FAFC;
+    color: #475569;
+    transition: all 0.15s ease;
+}
+.map-filter-chip:hover {
+    background: #E2E8F0;
+}
+.map-filter-chip.active {
+    background: #0F172A;
+    color: #FFFFFF;
+    border-color: #0F172A;
+}
+.map-filter-chip.chip-green.active {
+    background: #16A34A;
+    color: #FFFFFF;
+    border-color: #16A34A;
+}
+.map-filter-chip.chip-yellow.active {
+    background: #D97706;
+    color: #FFFFFF;
+    border-color: #D97706;
+}
+.map-filter-chip.chip-red.active {
+    background: #DC2626;
+    color: #FFFFFF;
+    border-color: #DC2626;
+}
+</style>
+@endpush
+
+@section('sub_header')
+    <section class="profile-sub-toolbar" aria-label="User Directory Toolbar">
+        <div class="profile-toolbar-container">
+            <div class="profile-toolbar-left">
+                <h1 class="profile-toolbar-title">Distributors &amp; Users</h1>
+            </div>
+
+            <div class="profile-toolbar-right">
+                <!-- Filter Toggle Button -->
+                <button
+                    type="button"
+                    class="btn btn-outline btn-sm filter-toggle-btn {{ request()->hasAny(['search', 'role', 'status']) ? 'is-active' : '' }}"
+                    id="filterToggleBtn"
+                    aria-expanded="{{ request()->hasAny(['search', 'role', 'status']) ? 'true' : 'false' }}"
+                    aria-controls="filterDrawer"
+                    title="Toggle Filter Options"
+                >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
+                    </svg>
+                    <span>Filters</span>
+                    @if (request()->hasAny(['search', 'role', 'status']))
+                        <span class="filter-badge-dot"></span>
+                    @endif
+                    <svg class="filter-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <polyline points="6 9 12 15 18 9"/>
+                    </svg>
+                </button>
+
+                @if (auth()->user()->isAdmin())
+                    <a href="{{ route('users.create') }}" class="btn btn-primary btn-sm">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                            <line x1="12" y1="5" x2="12" y2="19"/>
+                            <line x1="5" y1="12" x2="19" y2="12"/>
+                        </svg>
+                        <span>Add New User</span>
+                    </a>
+                @endif
+            </div>
+        </div>
+
+        <!-- Expandable Filter Drawer with Smooth Transition -->
+        <div class="filter-drawer {{ request()->hasAny(['search', 'role', 'status']) ? 'is-open' : '' }}" id="filterDrawer">
+            <form method="GET" action="{{ route('users.index') }}" class="filter-drawer-form" id="usersFilterForm">
+                <div class="filter-fields-row">
+                    <div class="filter-input-wrap">
+                        <svg class="filter-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="11" cy="11" r="8"/>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                        </svg>
+                        <input
+                            type="search"
+                            name="search"
+                            class="form-control"
+                            placeholder="Search name, email, RD-DIST code, territory..."
+                            value="{{ request('search') }}"
+                        >
+                    </div>
+
+                    <select name="role" class="filter-select">
+                        <option value="">All Roles</option>
+                        <option value="distributor" {{ request('role') === 'distributor' ? 'selected' : '' }}>Distributor</option>
+                        <option value="admin" {{ request('role') === 'admin' ? 'selected' : '' }}>Admin</option>
+                        <option value="staff" {{ request('role') === 'staff' ? 'selected' : '' }}>Staff</option>
+                        <option value="customer" {{ request('role') === 'customer' ? 'selected' : '' }}>Customer</option>
+                    </select>
+
+                    <select name="status" class="filter-select">
+                        <option value="">All Status</option>
+                        <option value="active" {{ request('status') === 'active' ? 'selected' : '' }}>Verified &amp; Allowed</option>
+                        <option value="pending_verify" {{ request('status') === 'pending_verify' ? 'selected' : '' }}>Pending Verification</option>
+                        <option value="inactive" {{ request('status') === 'inactive' ? 'selected' : '' }}>Blocked / Inactive</option>
+                    </select>
+
+                    <div style="display:flex;gap:8px;">
+                        <button type="submit" class="btn btn-primary btn-sm">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                <polyline points="20 6 9 17 4 12"/>
+                            </svg>
+                            <span>Apply Filters</span>
+                        </button>
+                        @if (request()->hasAny(['search', 'role', 'status']))
+                            <a href="{{ route('users.index') }}" class="btn btn-outline btn-sm">Reset</a>
+                        @endif
+                    </div>
+                </div>
+
+                <div class="filter-chips-row">
+                    <span style="font-weight:600;">Quick Presets:</span>
+                    <a href="{{ route('users.index') }}" class="filter-chip {{ !request()->hasAny(['role', 'status']) ? 'is-active' : '' }}">All Accounts</a>
+                    <a href="{{ route('users.index', ['role' => 'distributor']) }}" class="filter-chip {{ request('role') === 'distributor' && !request('status') ? 'is-active' : '' }}">Distributors Only</a>
+                    <a href="{{ route('users.index', ['status' => 'pending_verify']) }}" class="filter-chip {{ request('status') === 'pending_verify' ? 'is-active' : '' }}">Pending Verification</a>
+                    <a href="{{ route('users.index', ['status' => 'active']) }}" class="filter-chip {{ request('status') === 'active' ? 'is-active' : '' }}">Verified &amp; Allowed</a>
+                    <a href="{{ route('users.index', ['role' => 'admin']) }}" class="filter-chip {{ request('role') === 'admin' ? 'is-active' : '' }}">Admins</a>
+                </div>
+            </form>
+        </div>
+    </section>
+@endsection
+
+@section('content')
+
+    <!-- <div class="grid-4">
+        <div class="stat-card">
+            <div><div class="stat-label">Total Accounts</div><div class="stat-value">{{ $summary['total'] }}</div></div>
+            <div class="stat-icon purple">👥</div>
+        </div>
+        <div class="stat-card">
+            <div><div class="stat-label">Distributors</div><div class="stat-value">{{ $summary['distributors'] }}</div></div>
+            <div class="stat-icon orange">🚚</div>
+        </div>
+        <div class="stat-card">
+            <div><div class="stat-label">Verified &amp; Allowed</div><div class="stat-value">{{ $summary['verified_distributors'] }}</div></div>
+            <div class="stat-icon green">✓</div>
+        </div>
+        <div class="stat-card">
+            <div><div class="stat-label">Admins</div><div class="stat-value">{{ $summary['admins'] }}</div></div>
+            <div class="stat-icon blue">🛡️</div>
+        </div>
+    </div> -->
+
+    <!-- Enterprise Bordered Table Card -->
+    <div class="enterprise-table-card">
+        <div class="table-wrap-bordered">
+            <table class="enterprise-table" id="userAccountsTable">
+                <thead>
+                    <tr>
+                        <th style="min-width:220px;">User / Distributor</th>
+                        <th style="min-width:180px;">Login ID &amp; Territory</th>
+                        <th style="min-width:120px;">Role</th>
+                        <th style="min-width:140px;">Field Stats</th>
+                        <th style="min-width:100px;">Stock Held</th>
+                        <th style="min-width:160px;">Allow &amp; Verification</th>
+                        <th style="text-align:right;min-width:180px;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="userTableBody">
+                    @include('users._rows')
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Preload & Infinite Scroll Dynamic Footer -->
+        <div class="table-footer-bar">
+            <div class="table-footer-status">
+                Showing <strong id="loadedCount">{{ count($users) }}</strong> of <strong>{{ $users->total() }}</strong> accounts
+            </div>
+
+            <div class="table-preload-container" id="preloadControls">
+                <div id="preloadSpinner" class="preload-spinner-wrap" style="display:none;">
+                    <div class="preload-spinner-ring"></div>
+                    <span>Preloading next 10 accounts...</span>
+                </div>
+
+                @if ($users->hasMorePages())
+                    <button type="button" id="loadMoreBtn" class="btn btn-outline btn-sm load-more-btn">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                            <polyline points="7 13 12 18 17 13"/>
+                            <polyline points="7 6 12 11 17 6"/>
+                        </svg>
+                        <span>Load More Accounts (+10)</span>
+                    </button>
+                @endif
+            </div>
+
+            <div id="allLoadedMsg" class="table-all-loaded-msg" style="{{ $users->hasMorePages() ? 'display:none;' : 'display:flex;' }}">
+                <span>&bull; All {{ $users->total() }} accounts loaded &bull;</span>
+            </div>
+        </div>
+
+        <!-- Scroll Sentinel Element for Scroll-Triggered Preload -->
+        <div id="scrollSentinel" style="height: 1px; width: 100%;"></div>
+    </div>
+
+    <!-- Action Confirmation Modal Dialog -->
+    <div class="action-modal-backdrop" id="actionConfirmModal" role="dialog" aria-modal="true" aria-labelledby="modalActionTitle" style="display:none;">
+        <div class="action-modal-card">
+            <button type="button" class="action-modal-close" id="modalCloseBtn" aria-label="Close dialog">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <line x1="18" y1="6" x2="6" y2="18"/>
+                    <line x1="6" y1="6" x2="18" y2="18"/>
+                </svg>
+            </button>
+
+            <div class="action-modal-body">
+                <div class="action-modal-icon-wrap" id="modalIconBox"></div>
+                <div class="action-modal-content">
+                    <h3 class="action-modal-title" id="modalActionTitle">Confirm Action</h3>
+                    <div class="action-modal-user-pill">
+                        <span id="modalTargetName">User</span>
+                        <span id="modalTargetCode" class="font-mono"></span>
+                    </div>
+                    <p class="action-modal-desc" id="modalActionDesc">
+                        Are you sure you want to proceed with this operation?
+                    </p>
+                    <div class="action-modal-warning-box" id="modalWarningBox" style="display:none;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="10"/>
+                            <line x1="12" y1="8" x2="12" y2="12"/>
+                            <line x1="12" y1="16" x2="12.01" y2="16"/>
+                        </svg>
+                        <span id="modalWarningText"></span>
+                    </div>
+
+                    <!-- Password Generator Section (Visible for regenerate action) -->
+                    <div id="modalPasswordSection" class="modal-password-section" style="display:none;">
+                        <!-- Segmented Mode Control (Auto vs Custom) -->
+                        <div class="modal-segmented-control" role="tablist">
+                            <button type="button" class="segmented-tab active" id="tabAutoPassword" data-mode="auto">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+                                </svg>
+                                <span>Auto Generate</span>
+                            </button>
+                            <button type="button" class="segmented-tab" id="tabCustomPassword" data-mode="custom">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                                </svg>
+                                <span>Custom Password</span>
+                            </button>
+                        </div>
+
+                        <!-- Panel 1: Auto Generate Mode -->
+                        <div id="panelAutoPassword" class="password-mode-panel">
+                            <div class="auto-password-card">
+                                <div class="auto-password-preview">
+                                    <span class="password-label">Preview Password:</span>
+                                    <div class="password-value-row">
+                                        <code id="previewGeneratedPassword" class="password-code-display">••••••••</code>
+                                        <button type="button" class="btn-pass-action" id="btnRollNewPassword" title="Roll another random password">
+                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                                                <polyline points="23 4 23 10 17 10"/>
+                                                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+                                            </svg>
+                                            <span>Roll New</span>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="auto-password-note">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <circle cx="12" cy="12" r="10"/>
+                                        <line x1="12" y1="16" x2="12" y2="12"/>
+                                        <line x1="12" y1="8" x2="12.01" y2="8"/>
+                                    </svg>
+                                    <span>Distributor will be updated with this password and authorized for instant mobile app login.</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Panel 2: Custom Password Mode -->
+                        <div id="panelCustomPassword" class="password-mode-panel" style="display:none;">
+                            <div class="custom-password-field-group">
+                                <label for="modalCustomPasswordInput" class="custom-password-label">
+                                    Set Custom Password <span class="required-star">*</span>
+                                </label>
+                                <div class="input-icon-wrap password-wrap">
+                                    <svg class="input-leading-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <rect x="3" y="11" width="18" height="11" rx="2"/>
+                                        <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                                    </svg>
+                                    <input
+                                        type="password"
+                                        id="modalCustomPasswordInput"
+                                        class="form-control auth-input has-trailing"
+                                        placeholder="Enter custom password (min 6 chars)"
+                                        autocomplete="new-password"
+                                    >
+                                    <button type="button" class="password-toggle" id="toggleModalPasswordBtn" aria-label="Toggle password visibility">
+                                        <svg data-eye-open width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+                                            <circle cx="12" cy="12" r="3"/>
+                                        </svg>
+                                        <svg data-eye-closed width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;">
+                                            <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/>
+                                            <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/>
+                                            <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/>
+                                            <line x1="2" y1="2" x2="22" y2="22"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div id="customPasswordError" class="field-error" style="display:none;">
+                                    Password must be at least 6 characters.
+                                </div>
+                                <div class="custom-password-helpers">
+                                    <span class="custom-password-hint">Minimum 6 characters required</span>
+                                    <button type="button" class="btn-suggest-pass" id="btnSuggestPassword">
+                                        Suggest strong password
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="action-modal-footer">
+                <button type="button" class="btn btn-outline btn-sm" id="modalCancelBtn">Cancel</button>
+                <button type="button" class="btn btn-primary btn-sm" id="modalConfirmBtn">Confirm &amp; Proceed</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL: DISTRIBUTOR VISITS MAP WITH COLORED STATUS DOTS -->
+    <!-- ========================================================= -->
+    <div id="userVisitsMapModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.65);z-index:9999;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(3px);">
+        <div class="user-map-modal-dialog">
+            <!-- Modal Header -->
+            <div style="padding:14px 20px;background:#0F172A;color:#FFFFFF;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #1E293B;">
+                <div style="display:flex;align-items:center;gap:12px;">
+                    <div style="width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;font-size:18px;">
+                        🗺️
+                    </div>
+                    <div>
+                        <div style="font-weight:900;font-size:16px;color:#FFFFFF;display:flex;align-items:center;gap:8px;">
+                            <span id="userMapHeaderTitle">Distributor Visits Map</span>
+                            <span id="userMapDistCodeBadge" class="font-mono" style="display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:800;background:#3B82F6;color:#FFFFFF;">
+                                RD-DIST-01
+                            </span>
+                        </div>
+                        <div style="font-size:12px;color:#94A3B8;margin-top:2px;" id="userMapHeaderSubtitle">
+                            Territory Boundary &amp; Live Market Visits Status Dots
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Status Filter Chips Toolbar -->
+                <div style="display:flex;align-items:center;gap:8px;">
+                    <button type="button" class="map-filter-chip active" id="chipFilterAll" onclick="filterUserMapVisits('all')">
+                        📋 All (<span id="countMapAll">0</span>)
+                    </button>
+                    <button type="button" class="map-filter-chip chip-green" id="chipFilterGreen" onclick="filterUserMapVisits('green')">
+                        🟢 Approved (<span id="countMapApproved">0</span>)
+                    </button>
+                    <button type="button" class="map-filter-chip chip-yellow" id="chipFilterYellow" onclick="filterUserMapVisits('yellow')">
+                        🟡 Pending (<span id="countMapPending">0</span>)
+                    </button>
+                    <button type="button" class="map-filter-chip chip-red" id="chipFilterRed" onclick="filterUserMapVisits('red')">
+                        🔴 Cancel / Reject (<span id="countMapCancelled">0</span>)
+                    </button>
+
+                    <button type="button" onclick="closeUserVisitsMapModal()" style="background:rgba(255,255,255,0.1);border:none;width:32px;height:32px;border-radius:50%;color:#FFFFFF;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1;margin-left:6px;" title="Close Map">
+                        &times;
+                    </button>
+                </div>
+            </div>
+
+            <!-- Modal Body (Canvas + Details Pane) -->
+            <div class="user-map-modal-body">
+                <!-- Left: Interactive Leaflet Map Canvas -->
+                <div class="user-map-canvas-pane">
+                    <div id="userVisitsMapCanvas" style="width:100%;height:100%;"></div>
+
+                    <!-- Floating Legend -->
+                    <div style="position:absolute;bottom:14px;left:14px;background:rgba(255,255,255,0.95);backdrop-filter:blur(4px);border:1px solid #CBD5E1;border-radius:12px;padding:10px 14px;font-size:11.5px;font-weight:700;box-shadow:0 4px 6px rgba(0,0,0,0.1);z-index:999;color:#0F172A;line-height:1.6;">
+                        <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px;">
+                            <span id="userMapLegendBoundaryIcon" style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#3B82F6;border:1.5px dashed #1D4ED8;"></span>
+                            <span id="userMapLegendBoundaryText">Distributor Territory Boundary</span>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px;">
+                            <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#16A34A;box-shadow:0 0 0 3px rgba(22,163,74,0.4);"></span>
+                            <span>🟢 Approved Visits (Green Dot)</span>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px;">
+                            <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#EAB308;box-shadow:0 0 0 3px rgba(234,179,8,0.5);"></span>
+                            <span>🟡 Pending Visits (Yellow Dot)</span>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:8px;">
+                            <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#DC2626;box-shadow:0 0 0 3px rgba(220,38,38,0.4);"></span>
+                            <span>🔴 Cancelled / Rejected Visits (Red Dot)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Visit Details / Inspector Pane -->
+                <div class="user-map-details-pane">
+                    <div style="padding:14px 16px;background:#F8FAFC;border-bottom:1px solid #E2E8F0;">
+                        <div style="font-size:11px;font-weight:800;color:#64748B;text-transform:uppercase;letter-spacing:0.5px;">Selected Visit Details</div>
+                        <div id="inspectorShopTitle" style="font-weight:900;font-size:16px;color:#0F172A;margin-top:2px;">Select a dot on map</div>
+                        <div id="inspectorAgentSubtitle" style="font-size:12px;color:#64748B;margin-top:1px;">Click any visit marker to view info</div>
+                    </div>
+
+                    <div style="padding:16px;flex:1;overflow-y:auto;" id="inspectorDetailsContent">
+                        <!-- Default placeholder -->
+                        <div id="inspectorPlaceholder" style="text-align:center;padding:40px 10px;color:#94A3B8;">
+                            <div style="font-size:32px;margin-bottom:8px;">📍</div>
+                            <div style="font-weight:700;color:#475569;font-size:13.5px;">Interactive Visit Map</div>
+                            <p style="font-size:12px;margin-top:4px;color:#64748B;">
+                                Click on any green, yellow, or red dot on the map to inspect shop details, GPS distance, and admin remarks.
+                            </p>
+                        </div>
+
+                        <!-- Dynamic Card -->
+                        <div id="inspectorCard" style="display:none;">
+                            <div id="inspectorStatusBadge" style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:800;margin-bottom:12px;">
+                                Status
+                            </div>
+
+                            <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:12px;font-size:12.5px;margin-bottom:12px;">
+                                <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+                                    <span style="color:#64748B;">Agent / Owner:</span>
+                                    <strong id="inspectorOwnerName" style="color:#0F172A;">-</strong>
+                                </div>
+                                <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+                                    <span style="color:#64748B;">Phone:</span>
+                                    <span id="inspectorPhone" style="font-weight:700;color:#0F172A;">-</span>
+                                </div>
+                                <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+                                    <span style="color:#64748B;">Distance from Base:</span>
+                                    <strong id="inspectorDistanceKm" style="color:#1D4ED8;">-</strong>
+                                </div>
+                                <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+                                    <span style="color:#64748B;">Date / Time:</span>
+                                    <span id="inspectorDateTime" style="color:#475569;">-</span>
+                                </div>
+                                <div style="border-top:1px solid #E2E8F0;padding-top:6px;margin-top:6px;">
+                                    <div style="color:#64748B;font-size:11px;margin-bottom:2px;">Address:</div>
+                                    <div id="inspectorAddress" style="color:#0F172A;font-weight:600;font-size:12px;line-height:1.35;">-</div>
+                                </div>
+                            </div>
+
+                            <!-- Admin Remark Card (If any) -->
+                            <div id="inspectorRemarkBox" style="display:none;background:#FFFBEB;border:1px solid #FCD34D;border-radius:12px;padding:12px;margin-bottom:12px;">
+                                <div style="font-weight:800;font-size:11.5px;color:#92400E;margin-bottom:4px;">💬 Admin Remark:</div>
+                                <div id="inspectorRemarkText" style="font-size:12px;color:#78350F;line-height:1.4;font-weight:600;">-</div>
+                            </div>
+
+                            <!-- Action link -->
+                            <div style="display:flex;gap:8px;">
+                                <a id="inspectorVisitsLink" href="{{ route('visits.index') }}" class="btn btn-primary btn-sm" style="flex:1;text-align:center;padding:7px 12px;font-size:12px;">
+                                    Open in Visits Table &rarr;
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+@endsection
+
+@push('scripts')
+<script src="{{ asset('vendor/leaflet/leaflet.js') }}"></script>
+<script>
+// Distributor Visits Map Cache & State
+var userVisitsCache = {};
+var userMapInstance = null;
+var userMapMarkers = [];
+var userMapDistCircle = null;
+var userMapBaseMarker = null;
+var userMapPolygon = null;
+var userMapPolygonMarkers = [];
+var userMapDottedLines = [];
+var userMapDistanceBadges = [];
+var currentUserVisitsData = null;
+var currentStatusFilter = 'all';
+
+function openUserVisitsMapModal(userId, userName, userCode) {
+    var modal = document.getElementById('userVisitsMapModal');
+    modal.style.display = 'flex';
+    document.getElementById('userMapHeaderTitle').innerText = (userName || 'Distributor') + ' — Visits Map';
+    document.getElementById('userMapDistCodeBadge').innerText = userCode || 'DIST';
+
+    initUserVisitsMap();
+
+    // Check Cache or Fetch
+    if (userVisitsCache[userId]) {
+        renderUserVisitsOnMap(userVisitsCache[userId]);
+    } else {
+        fetch('/users/' + userId + '/visits-map')
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.success) {
+                    userVisitsCache[userId] = data;
+                    renderUserVisitsOnMap(data);
+                } else {
+                    alert('Could not load distributor visits data.');
+                }
+            })
+            .catch(function(err) {
+                console.error(err);
+                alert('Network error loading visits map.');
+            });
+    }
+}
+
+function closeUserVisitsMapModal() {
+    document.getElementById('userVisitsMapModal').style.display = 'none';
+}
+
+function initUserVisitsMap() {
+    if (!userMapInstance) {
+        if (window.L && L.Icon && L.Icon.Default) {
+            delete L.Icon.Default.prototype._getIconUrl;
+            L.Icon.Default.mergeOptions({
+                iconRetinaUrl: '/vendor/leaflet/images/marker-icon-2x.png',
+                iconUrl: '/vendor/leaflet/images/marker-icon.png',
+                shadowUrl: '/vendor/leaflet/images/marker-shadow.png',
+            });
+        }
+
+        userMapInstance = L.map('userVisitsMapCanvas', {
+            zoomControl: true,
+            scrollWheelZoom: true,
+        }).setView([26.9124, 75.7873], 10);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors',
+            maxZoom: 19,
+        }).addTo(userMapInstance);
+    }
+}
+
+function clearUserMapLayers() {
+    userMapMarkers.forEach(function(m) { userMapInstance.removeLayer(m); });
+    userMapMarkers = [];
+    if (userMapDistCircle) { userMapInstance.removeLayer(userMapDistCircle); userMapDistCircle = null; }
+    if (userMapBaseMarker) { userMapInstance.removeLayer(userMapBaseMarker); userMapBaseMarker = null; }
+    if (userMapPolygon) { userMapInstance.removeLayer(userMapPolygon); userMapPolygon = null; }
+    userMapPolygonMarkers.forEach(function(m) { userMapInstance.removeLayer(m); });
+    userMapPolygonMarkers = [];
+    userMapDottedLines.forEach(function(l) { userMapInstance.removeLayer(l); });
+    userMapDottedLines = [];
+    userMapDistanceBadges.forEach(function(b) { userMapInstance.removeLayer(b); });
+    userMapDistanceBadges = [];
+}
+
+function renderUserVisitsOnMap(data) {
+    currentUserVisitsData = data;
+    currentStatusFilter = 'all';
+
+    // Update filter counts
+    document.getElementById('countMapAll').innerText = data.counts.total;
+    document.getElementById('countMapApproved').innerText = data.counts.approved;
+    document.getElementById('countMapPending').innerText = data.counts.pending;
+    document.getElementById('countMapCancelled').innerText = data.counts.cancelled_or_rejected;
+
+    // Reset filter chips
+    document.querySelectorAll('.map-filter-chip').forEach(function(c) { c.classList.remove('active'); });
+    document.getElementById('chipFilterAll').classList.add('active');
+
+    // Reset inspector
+    document.getElementById('inspectorPlaceholder').style.display = 'block';
+    document.getElementById('inspectorCard').style.display = 'none';
+
+    setTimeout(function() {
+        if (userMapInstance) {
+            userMapInstance.invalidateSize();
+            plotVisitsWithFilter('all');
+        }
+    }, 180);
+}
+
+function filterUserMapVisits(filter) {
+    currentStatusFilter = filter;
+    document.querySelectorAll('.map-filter-chip').forEach(function(c) { c.classList.remove('active'); });
+    if (filter === 'all') document.getElementById('chipFilterAll').classList.add('active');
+    else if (filter === 'green') document.getElementById('chipFilterGreen').classList.add('active');
+    else if (filter === 'yellow') document.getElementById('chipFilterYellow').classList.add('active');
+    else if (filter === 'red') document.getElementById('chipFilterRed').classList.add('active');
+
+    plotVisitsWithFilter(filter);
+}
+
+function plotVisitsWithFilter(filter) {
+    if (!currentUserVisitsData || !userMapInstance) return;
+    clearUserMapLayers();
+
+    var u = currentUserVisitsData.user;
+    var distLat = parseFloat(u.latitude);
+    var distLng = parseFloat(u.longitude);
+    var radiusKm = parseFloat(u.radius_km || 50);
+
+    // 1. Check for custom coverage_polygon
+    var rawPolygon = u.coverage_polygon;
+    var polygonPoints = [];
+    var uniquePoints = [];
+
+    if (rawPolygon && Array.isArray(rawPolygon) && rawPolygon.length >= 3) {
+        rawPolygon.forEach(function(pt) {
+            var pLat = parseFloat(pt.lat !== undefined ? pt.lat : (pt.latitude !== undefined ? pt.latitude : pt[0]));
+            var pLng = parseFloat(pt.lng !== undefined ? pt.lng : (pt.longitude !== undefined ? pt.longitude : pt[1]));
+            if (!isNaN(pLat) && !isNaN(pLng) && pLat !== 0 && pLng !== 0) {
+                polygonPoints.push([pLat, pLng]);
+            }
+        });
+
+        if (polygonPoints.length >= 3) {
+            polygonPoints.forEach(function(pt) {
+                var exists = uniquePoints.some(function(uPt) {
+                    return Math.abs(uPt[0] - pt[0]) < 0.005 && Math.abs(uPt[1] - pt[1]) < 0.005;
+                });
+                if (!exists) {
+                    uniquePoints.push(pt);
+                }
+            });
+        }
+    }
+
+    var hasPolygon = uniquePoints.length >= 3;
+
+    if (hasPolygon) {
+        // A. Draw 5-Point Custom Red Polygon
+        userMapPolygon = L.polygon(polygonPoints, {
+            color: '#DC2626',
+            weight: 2.5,
+            fillColor: '#EF4444',
+            fillOpacity: 0.18,
+            dashArray: '5, 5'
+        }).addTo(userMapInstance);
+
+        // B. Center Hub Pin (Main Pin matching Image 4)
+        var mainPinHtml = '<div class="distributor-base-pin" style="background:#0F172A;border:2px solid #FFFFFF;color:#FFF;padding:3px 9px;font-weight:900;border-radius:999px;box-shadow:0 3px 8px rgba(0,0,0,0.35);">📍 Main Pin</div>';
+        var mainIcon = L.divIcon({
+            className: 'user-base-custom-icon',
+            html: mainPinHtml,
+            iconAnchor: [45, 12]
+        });
+        userMapBaseMarker = L.marker([distLat, distLng], { icon: mainIcon }).addTo(userMapInstance);
+        userMapBaseMarker.bindPopup('<strong>' + u.name + ' — Main Hub Pin</strong><br>' + u.territory_name + '<br>Custom ' + uniquePoints.length + '-Point Polygon Territory');
+
+        // C. Radiating Dotted Lines, Distance Badges, and Numbered Vertex Markers (1, 2, 3, 4, 5)
+        var centerLatLng = L.latLng(distLat, distLng);
+        uniquePoints.forEach(function(pt, idx) {
+            var ptLatLng = L.latLng(pt[0], pt[1]);
+            var distKm = (centerLatLng.distanceTo(ptLatLng) / 1000).toFixed(1);
+
+            // 1. Dotted line from Main Pin to Corner
+            var line = L.polyline([[distLat, distLng], pt], {
+                color: '#EF4444',
+                dashArray: '6, 6',
+                weight: 2.2,
+                opacity: 0.90
+            }).addTo(userMapInstance);
+            userMapDottedLines.push(line);
+
+            // 2. Midpoint Distance Badge Pill
+            var midLat = (distLat + pt[0]) / 2;
+            var midLng = (distLng + pt[1]) / 2;
+            var distBadgeHtml = '<div style="background:rgba(15,23,42,0.92);color:#FFFFFF;padding:2px 8px;border-radius:6px;font-size:10px;font-weight:800;border:1px solid rgba(239,68,68,0.7);white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.35);letter-spacing:0.3px;">📏 ' + distKm + ' KM from Main Pin</div>';
+            var distBadgeIcon = L.divIcon({
+                className: 'polygon-dist-pill-icon',
+                html: distBadgeHtml,
+                iconSize: [165, 22],
+                iconAnchor: [82, 11]
+            });
+            var distBadge = L.marker([midLat, midLng], { icon: distBadgeIcon, interactive: false }).addTo(userMapInstance);
+            userMapDistanceBadges.push(distBadge);
+
+            // 3. Numbered Vertex Badge (1, 2, 3, 4, 5)
+            var vertexHtml = '<div style="width:26px;height:26px;border-radius:50%;background:#DC2626;color:#FFF;font-size:11.5px;font-weight:900;display:flex;align-items:center;justify-content:center;border:2.5px solid #FFFFFF;box-shadow:0 3px 8px rgba(0,0,0,0.45);cursor:default;">' + (idx + 1) + '</div>';
+            var vertexIcon = L.divIcon({
+                className: 'polygon-vertex-badge-icon',
+                html: vertexHtml,
+                iconSize: [26, 26],
+                iconAnchor: [13, 13]
+            });
+            var vertexMarker = L.marker(pt, { icon: vertexIcon }).addTo(userMapInstance);
+            vertexMarker.bindPopup('<strong>Boundary Point #' + (idx + 1) + '</strong><br>' + distKm + ' KM from Main Pin');
+            userMapPolygonMarkers.push(vertexMarker);
+        });
+
+        // D. Update Legend to Red Polygon
+        var legIcon = document.getElementById('userMapLegendBoundaryIcon');
+        var legText = document.getElementById('userMapLegendBoundaryText');
+        if (legIcon && legText) {
+            legIcon.style.borderRadius = '3px';
+            legIcon.style.background = 'rgba(239,68,68,0.25)';
+            legIcon.style.border = '2px dashed #DC2626';
+            legText.innerText = 'Distributor Territory (' + uniquePoints.length + '-Point Polygon)';
+        }
+
+        // E. Subtitle
+        document.getElementById('userMapHeaderSubtitle').innerText =
+            'Territory: ' + u.territory_name + ' • ' + uniquePoints.length + '-Point Custom Territory • Base: ' + distLat.toFixed(4) + ', ' + distLng.toFixed(4);
+
+    } else {
+        // Fallback: Circular Radius
+        userMapDistCircle = L.circle([distLat, distLng], {
+            radius: radiusKm * 1000,
+            color: '#2563EB',
+            fillColor: '#3B82F6',
+            fillOpacity: 0.1,
+            weight: 2,
+            dashArray: '6, 6'
+        }).addTo(userMapInstance);
+
+        var basePinHtml = '<div class="distributor-base-pin">📍 ' + u.name + ' Base (' + radiusKm + 'km)</div>';
+        var baseIcon = L.divIcon({
+            className: 'user-base-custom-icon',
+            html: basePinHtml,
+            iconAnchor: [45, 12]
+        });
+        userMapBaseMarker = L.marker([distLat, distLng], { icon: baseIcon }).addTo(userMapInstance);
+        userMapBaseMarker.bindPopup('<strong>' + u.name + ' Territory Base</strong><br>' + u.territory_name + '<br>Allowed Radius: ' + radiusKm + ' km');
+
+        var legIcon = document.getElementById('userMapLegendBoundaryIcon');
+        var legText = document.getElementById('userMapLegendBoundaryText');
+        if (legIcon && legText) {
+            legIcon.style.borderRadius = '50%';
+            legIcon.style.background = '#3B82F6';
+            legIcon.style.border = '1.5px dashed #1D4ED8';
+            legText.innerText = 'Distributor Territory Boundary (Radius)';
+        }
+
+        document.getElementById('userMapHeaderSubtitle').innerText =
+            'Territory: ' + u.territory_name + ' • Allowed Radius: ' + radiusKm + ' km • Base: ' + distLat.toFixed(4) + ', ' + distLng.toFixed(4);
+    }
+
+    var bounds = L.latLngBounds([distLat, distLng]);
+    var visits = currentUserVisitsData.visits;
+
+    if (filter !== 'all') {
+        visits = visits.filter(function(v) { return v.dot_color === filter; });
+    }
+
+    visits.forEach(function(v) {
+        var markerClass = 'visit-dot-' + v.dot_color; // green, yellow, red
+        var dotHtml = '<div class="visit-dot-wrapper ' + markerClass + '" title="' + v.shop_name + ' (' + v.status.toUpperCase() + ')">' +
+            '<span class="dot-pulse"></span>' +
+            '<span class="dot-core"></span>' +
+        '</div>';
+
+        var icon = L.divIcon({
+            className: 'custom-visit-dot-icon',
+            html: dotHtml,
+            iconSize: [26, 26],
+            iconAnchor: [13, 13]
+        });
+
+        var marker = L.marker([v.latitude, v.longitude], { icon: icon }).addTo(userMapInstance);
+        userMapMarkers.push(marker);
+
+        var statusEmoji = v.dot_color === 'green' ? '🟢' : (v.dot_color === 'yellow' ? '🟡' : '🔴');
+        var popupContent = '<div style="font-size:12.5px;min-width:180px;">' +
+            '<strong>' + v.shop_name + '</strong><br>' +
+            '<span style="color:#64748B;">Agent: ' + v.owner_name + ' (' + v.phone + ')</span><br>' +
+            '<span style="font-weight:800;">' + statusEmoji + ' ' + v.status.toUpperCase() + '</span><br>' +
+            '<span style="font-size:11px;color:#64748B;">Distance: ' + v.distance_km + ' km</span>' +
+            (v.admin_remark ? '<div style="margin-top:4px;font-size:11px;color:#B91C1C;"><strong>Remark:</strong> ' + v.admin_remark + '</div>' : '') +
+        '</div>';
+
+        marker.bindPopup(popupContent);
+        marker.on('click', function() {
+            showVisitInInspector(v);
+        });
+
+        bounds.extend([v.latitude, v.longitude]);
+    });
+
+    // Fit camera to polygon/circle and visits
+    var boundsToFit;
+    if (hasPolygon && userMapPolygon) {
+        boundsToFit = L.latLngBounds(userMapPolygon.getBounds()).extend([distLat, distLng]);
+    } else if (userMapDistCircle) {
+        boundsToFit = L.latLngBounds(userMapDistCircle.getBounds());
+    } else {
+        boundsToFit = L.latLngBounds([distLat, distLng]);
+    }
+
+    var localVisits = visits.filter(function(v) { return v.distance_km < 1000; });
+    localVisits.forEach(function(v) {
+        boundsToFit.extend([v.latitude, v.longitude]);
+    });
+    userMapInstance.fitBounds(boundsToFit.pad(0.12));
+}
+
+function showVisitInInspector(v) {
+    document.getElementById('inspectorPlaceholder').style.display = 'none';
+    var card = document.getElementById('inspectorCard');
+    card.style.display = 'block';
+
+    document.getElementById('inspectorShopTitle').innerText = v.shop_name;
+    document.getElementById('inspectorAgentSubtitle').innerText = 'Code: ' + v.agent_code + ' • Agent: ' + v.owner_name;
+
+    var badge = document.getElementById('inspectorStatusBadge');
+    if (v.dot_color === 'green') {
+        badge.style.background = '#DCFCE7';
+        badge.style.color = '#15803D';
+        badge.innerText = '🟢 Approved Visit';
+    } else if (v.dot_color === 'yellow') {
+        badge.style.background = '#FEF3C7';
+        badge.style.color = '#B45309';
+        badge.innerText = '🟡 Pending Visit';
+    } else {
+        badge.style.background = '#FEE2E2';
+        badge.style.color = '#B91C1C';
+        badge.innerText = '🔴 Cancelled / Rejected (' + v.status.toUpperCase() + ')';
+    }
+
+    document.getElementById('inspectorOwnerName').innerText = v.owner_name;
+    document.getElementById('inspectorPhone').innerText = v.phone;
+    document.getElementById('inspectorDistanceKm').innerText = v.distance_km + ' km ' + (v.is_within_geofence ? '(Inside Area)' : '(Outside Area)');
+    document.getElementById('inspectorDateTime').innerText = v.created_at_human || '-';
+    document.getElementById('inspectorAddress').innerText = v.address + (v.city ? ', ' + v.city : '');
+
+    var remarkBox = document.getElementById('inspectorRemarkBox');
+    if (v.admin_remark) {
+        remarkBox.style.display = 'block';
+        document.getElementById('inspectorRemarkText').innerText = v.admin_remark;
+    } else {
+        remarkBox.style.display = 'none';
+    }
+
+    document.getElementById('inspectorVisitsLink').href = '/visits?search=' + encodeURIComponent(v.shop_name);
+}
+
+    // Copy distributor credentials helper
+    function copyDistCreds(id, pass) {
+        const text = `REDYON Distributor App Credentials\nDistributor ID: ${id}\nPassword: ${pass}`;
+        if (navigator.clipboard) {
+            navigator.clipboard.writeText(text).then(() => {
+                alert('Copied to clipboard:\n' + text);
+            });
+        } else {
+            prompt('Copy Distributor Credentials:', text);
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        // Filter Drawer Smooth Toggle
+        const filterToggleBtn = document.getElementById('filterToggleBtn');
+        const filterDrawer = document.getElementById('filterDrawer');
+
+        if (filterToggleBtn && filterDrawer) {
+            filterToggleBtn.addEventListener('click', () => {
+                const isOpen = filterDrawer.classList.toggle('is-open');
+                filterToggleBtn.classList.toggle('is-active', isOpen);
+                filterToggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            });
+        }
+
+        // Preload / Dynamic 10-Users Loader
+        let currentPage = 1;
+        let hasMore = {{ $users->hasMorePages() ? 'true' : 'false' }};
+        let isLoading = false;
+        const totalAccounts = {{ (int) $users->total() }};
+
+        const loadMoreBtn = document.getElementById('loadMoreBtn');
+        const preloadSpinner = document.getElementById('preloadSpinner');
+        const userTableBody = document.getElementById('userTableBody');
+        const loadedCount = document.getElementById('loadedCount');
+        const allLoadedMsg = document.getElementById('allLoadedMsg');
+        const scrollSentinel = document.getElementById('scrollSentinel');
+
+        const loadNextBatch = async () => {
+            if (!hasMore || isLoading) return;
+
+            isLoading = true;
+            if (loadMoreBtn) loadMoreBtn.style.display = 'none';
+            if (preloadSpinner) preloadSpinner.style.display = 'inline-flex';
+
+            const nextPage = currentPage + 1;
+            const url = new URL(window.location.href);
+            url.searchParams.set('page', nextPage);
+
+            try {
+                const response = await fetch(url.toString(), {
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'application/json'
+                    }
+                });
+
+                if (!response.ok) throw new Error('Network response was not ok');
+
+                const data = await response.json();
+
+                if (data.html) {
+                    // Create temporary container to parse new rows
+                    const temp = document.createElement('tbody');
+                    temp.innerHTML = data.html;
+                    const newRows = Array.from(temp.querySelectorAll('tr'));
+
+                    newRows.forEach(row => {
+                        row.classList.add('just-loaded');
+                        userTableBody.appendChild(row);
+                    });
+
+                    currentPage = data.current_page;
+                    hasMore = data.has_more;
+
+                    const currentRowsCount = userTableBody.querySelectorAll('tr.user-table-row').length;
+                    if (loadedCount) loadedCount.textContent = currentRowsCount;
+
+                    if (!hasMore) {
+                        if (loadMoreBtn) loadMoreBtn.remove();
+                        if (allLoadedMsg) allLoadedMsg.style.display = 'flex';
+                    } else {
+                        if (loadMoreBtn) loadMoreBtn.style.display = 'inline-flex';
+                    }
+                }
+            } catch (err) {
+                console.error('Failed to preload users:', err);
+                if (loadMoreBtn) loadMoreBtn.style.display = 'inline-flex';
+            } finally {
+                isLoading = false;
+                if (preloadSpinner) preloadSpinner.style.display = 'none';
+            }
+        };
+
+        if (loadMoreBtn) {
+            loadMoreBtn.addEventListener('click', loadNextBatch);
+        }
+
+        // Automatic scroll preload via IntersectionObserver
+        if ('IntersectionObserver' in window && scrollSentinel) {
+            const observer = new IntersectionObserver((entries) => {
+                const [entry] = entries;
+                if (entry.isIntersecting && hasMore && !isLoading) {
+                    loadNextBatch();
+                }
+            }, {
+                root: null,
+                rootMargin: '250px',
+                threshold: 0.1
+            });
+
+            observer.observe(scrollSentinel);
+        }
+
+        // Action Confirmation Modal Controller
+        const confirmModal = document.getElementById('actionConfirmModal');
+        const modalCloseBtn = document.getElementById('modalCloseBtn');
+        const modalCancelBtn = document.getElementById('modalCancelBtn');
+        const modalConfirmBtn = document.getElementById('modalConfirmBtn');
+        const modalTitle = document.getElementById('modalActionTitle');
+        const modalDesc = document.getElementById('modalActionDesc');
+        const modalTargetName = document.getElementById('modalTargetName');
+        const modalTargetCode = document.getElementById('modalTargetCode');
+        const modalIconBox = document.getElementById('modalIconBox');
+        const modalWarningBox = document.getElementById('modalWarningBox');
+        const modalWarningText = document.getElementById('modalWarningText');
+
+        // Password Generator & Custom Mode Elements
+        const modalPasswordSection = document.getElementById('modalPasswordSection');
+        const tabAutoPassword = document.getElementById('tabAutoPassword');
+        const tabCustomPassword = document.getElementById('tabCustomPassword');
+        const panelAutoPassword = document.getElementById('panelAutoPassword');
+        const panelCustomPassword = document.getElementById('panelCustomPassword');
+        const previewGeneratedPassword = document.getElementById('previewGeneratedPassword');
+        const btnRollNewPassword = document.getElementById('btnRollNewPassword');
+        const modalCustomPasswordInput = document.getElementById('modalCustomPasswordInput');
+        const toggleModalPasswordBtn = document.getElementById('toggleModalPasswordBtn');
+        const customPasswordError = document.getElementById('customPasswordError');
+        const btnSuggestPassword = document.getElementById('btnSuggestPassword');
+
+        let activeTargetFormId = null;
+        let activeActionType = null;
+        let activePasswordMode = 'auto'; // 'auto' or 'custom'
+
+        function generateSecureReadablePassword() {
+            const prefixes = ['Redyon', 'Swift', 'Prime', 'Apex', 'Star', 'Vibe', 'Elite', 'Alpha', 'Pro', 'Max'];
+            const specialChars = ['#', '@', '!'];
+            const word = prefixes[Math.floor(Math.random() * prefixes.length)];
+            const char = specialChars[Math.floor(Math.random() * specialChars.length)];
+            const num = Math.floor(100 + Math.random() * 900);
+            return `${word}${char}${num}`;
+        }
+
+        function resetPasswordSection() {
+            activePasswordMode = 'auto';
+            if (tabAutoPassword) tabAutoPassword.classList.add('active');
+            if (tabCustomPassword) tabCustomPassword.classList.remove('active');
+            if (panelAutoPassword) panelAutoPassword.style.display = 'block';
+            if (panelCustomPassword) panelCustomPassword.style.display = 'none';
+
+            if (previewGeneratedPassword) {
+                previewGeneratedPassword.textContent = generateSecureReadablePassword();
+            }
+            if (modalCustomPasswordInput) {
+                modalCustomPasswordInput.value = '';
+                modalCustomPasswordInput.type = 'password';
+                modalCustomPasswordInput.classList.remove('is-invalid');
+            }
+            if (customPasswordError) {
+                customPasswordError.style.display = 'none';
+            }
+            if (toggleModalPasswordBtn) {
+                const eyeOpen = toggleModalPasswordBtn.querySelector('[data-eye-open]');
+                const eyeClosed = toggleModalPasswordBtn.querySelector('[data-eye-closed]');
+                if (eyeOpen) eyeOpen.style.display = 'block';
+                if (eyeClosed) eyeClosed.style.display = 'none';
+            }
+        }
+
+        if (tabAutoPassword) {
+            tabAutoPassword.addEventListener('click', () => {
+                activePasswordMode = 'auto';
+                tabAutoPassword.classList.add('active');
+                tabCustomPassword.classList.remove('active');
+                panelAutoPassword.style.display = 'block';
+                panelCustomPassword.style.display = 'none';
+                if (customPasswordError) customPasswordError.style.display = 'none';
+                if (modalCustomPasswordInput) modalCustomPasswordInput.classList.remove('is-invalid');
+            });
+        }
+
+        if (tabCustomPassword) {
+            tabCustomPassword.addEventListener('click', () => {
+                activePasswordMode = 'custom';
+                tabCustomPassword.classList.add('active');
+                tabAutoPassword.classList.remove('active');
+                panelCustomPassword.style.display = 'block';
+                panelAutoPassword.style.display = 'none';
+                if (modalCustomPasswordInput) {
+                    setTimeout(() => modalCustomPasswordInput.focus(), 50);
+                }
+            });
+        }
+
+        if (btnRollNewPassword) {
+            btnRollNewPassword.addEventListener('click', () => {
+                const svg = btnRollNewPassword.querySelector('svg');
+                if (svg) {
+                    svg.style.transform = 'rotate(360deg)';
+                    setTimeout(() => svg.style.transform = 'none', 300);
+                }
+                if (previewGeneratedPassword) {
+                    previewGeneratedPassword.textContent = generateSecureReadablePassword();
+                }
+            });
+        }
+
+        if (btnSuggestPassword) {
+            btnSuggestPassword.addEventListener('click', () => {
+                const pass = generateSecureReadablePassword();
+                if (modalCustomPasswordInput) {
+                    modalCustomPasswordInput.value = pass;
+                    modalCustomPasswordInput.type = 'text';
+                    modalCustomPasswordInput.classList.remove('is-invalid');
+                    if (customPasswordError) customPasswordError.style.display = 'none';
+                    if (toggleModalPasswordBtn) {
+                        const eyeOpen = toggleModalPasswordBtn.querySelector('[data-eye-open]');
+                        const eyeClosed = toggleModalPasswordBtn.querySelector('[data-eye-closed]');
+                        if (eyeOpen) eyeOpen.style.display = 'none';
+                        if (eyeClosed) eyeClosed.style.display = 'block';
+                    }
+                }
+            });
+        }
+
+        if (toggleModalPasswordBtn && modalCustomPasswordInput) {
+            toggleModalPasswordBtn.addEventListener('click', () => {
+                const isPassword = modalCustomPasswordInput.type === 'password';
+                modalCustomPasswordInput.type = isPassword ? 'text' : 'password';
+                const eyeOpen = toggleModalPasswordBtn.querySelector('[data-eye-open]');
+                const eyeClosed = toggleModalPasswordBtn.querySelector('[data-eye-closed]');
+                if (eyeOpen) eyeOpen.style.display = isPassword ? 'none' : 'block';
+                if (eyeClosed) eyeClosed.style.display = isPassword ? 'block' : 'none';
+            });
+        }
+
+        if (modalCustomPasswordInput) {
+            modalCustomPasswordInput.addEventListener('input', () => {
+                if (modalCustomPasswordInput.value.trim().length >= 6) {
+                    modalCustomPasswordInput.classList.remove('is-invalid');
+                    if (customPasswordError) customPasswordError.style.display = 'none';
+                }
+            });
+        }
+
+        const actionConfigs = {
+            regenerate: {
+                title: 'Generate Credentials & Access',
+                desc: 'Configure password generation mode below for this distributor. The account will be verified and authorized for mobile access.',
+                warning: 'The existing login password will become invalid once updated.',
+                iconClass: 'icon-purple',
+                iconSvg: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m21 2-2 2m-1.5 1.5L16 7l-2-2m-4 4 3 3-7 7H2v-4l7-7Z"/></svg>',
+                btnText: 'Confirm & Set Credentials',
+                btnClass: 'btn btn-primary btn-sm'
+            },
+            delete: {
+                title: 'Delete Account Permanently?',
+                desc: 'Are you sure you want to delete this account? All personal details, shop assignments, and user records will be deleted from the database.',
+                warning: 'This action is irreversible and cannot be undone. Please proceed with caution.',
+                iconClass: 'icon-red',
+                iconSvg: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>',
+                btnText: 'Yes, Delete Account',
+                btnClass: 'btn btn-danger btn-sm'
+            },
+            verify: {
+                title: 'Verify & Allow Distributor?',
+                desc: 'Approving this distributor marks their KYC profile and documents as verified, authorizing them to log into the mobile app and start field operations.',
+                warning: 'The distributor will receive full operating clearance once verified.',
+                iconClass: 'icon-green',
+                iconSvg: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>',
+                btnText: 'Verify & Allow',
+                btnClass: 'btn btn-primary btn-sm'
+            },
+            unverify: {
+                title: 'Revoke Verification?',
+                desc: 'Are you sure you want to revoke verification for this account? The user will be marked as unverified pending re-verification.',
+                warning: 'Distributor may be restricted from submitting new orders until re-verified.',
+                iconClass: 'icon-amber',
+                iconSvg: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="9.5" y1="9" x2="14.5" y2="14"/><line x1="14.5" y1="9" x2="9.5" y2="14"/></svg>',
+                btnText: 'Revoke Verification',
+                btnClass: 'btn btn-warning btn-sm'
+            },
+            block: {
+                title: 'Block Account Access?',
+                desc: 'This will instantly suspend the user account. Their active mobile app and web sessions will be terminated.',
+                warning: 'The user will not be able to log in or sync orders until unblocked by an Admin.',
+                iconClass: 'icon-orange',
+                iconSvg: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>',
+                btnText: 'Block User',
+                btnClass: 'btn btn-danger btn-sm'
+            },
+            allow: {
+                title: 'Restore Account Access?',
+                desc: 'This will reactivate this user account and restore full access to log in and sync field operations.',
+                warning: null,
+                iconClass: 'icon-green',
+                iconSvg: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>',
+                btnText: 'Restore Access',
+                btnClass: 'btn btn-primary btn-sm'
+            }
+        };
+
+        const closeActionModal = () => {
+            if (!confirmModal || confirmModal.style.display === 'none') return;
+            confirmModal.classList.remove('is-active');
+            confirmModal.classList.add('is-closing');
+            setTimeout(() => {
+                confirmModal.style.display = 'none';
+                confirmModal.classList.remove('is-closing');
+                activeTargetFormId = null;
+                activeActionType = null;
+            }, 220);
+        };
+
+        const openActionModal = (actionType, formId, userName, userCode) => {
+            activeActionType = actionType;
+            activeTargetFormId = formId;
+
+            const config = actionConfigs[actionType] || {
+                title: 'Confirm Operation',
+                desc: 'Are you sure you want to proceed with this action?',
+                warning: null,
+                iconClass: 'icon-amber',
+                iconSvg: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
+                btnText: 'Confirm',
+                btnClass: 'btn btn-primary btn-sm'
+            };
+
+            if (modalTitle) modalTitle.textContent = config.title;
+            if (modalDesc) modalDesc.textContent = config.desc;
+            if (modalTargetName) modalTargetName.textContent = userName || 'User Account';
+            if (modalTargetCode) modalTargetCode.textContent = userCode ? `(${userCode})` : '';
+
+            if (modalIconBox) {
+                modalIconBox.className = `action-modal-icon-wrap ${config.iconClass}`;
+                modalIconBox.innerHTML = config.iconSvg;
+            }
+
+            if (modalWarningBox && modalWarningText) {
+                if (config.warning) {
+                    modalWarningText.textContent = config.warning;
+                    modalWarningBox.style.display = 'flex';
+                } else {
+                    modalWarningBox.style.display = 'none';
+                }
+            }
+
+            // Setup or hide password section
+            if (actionType === 'regenerate') {
+                if (modalPasswordSection) modalPasswordSection.style.display = 'block';
+                resetPasswordSection();
+            } else {
+                if (modalPasswordSection) modalPasswordSection.style.display = 'none';
+            }
+
+            if (modalConfirmBtn) {
+                modalConfirmBtn.className = config.btnClass;
+                modalConfirmBtn.textContent = config.btnText;
+                modalConfirmBtn.disabled = false;
+            }
+
+            confirmModal.style.display = 'flex';
+            void confirmModal.offsetWidth; // Force reflow
+            confirmModal.classList.add('is-active');
+        };
+
+        // Event delegation for table action buttons (supports dynamic preloaded rows)
+        document.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-open-confirm-modal]');
+            if (!btn) return;
+            e.preventDefault();
+
+            const action = btn.dataset.action;
+            const formId = btn.dataset.formId;
+            const userName = btn.dataset.userName;
+            const userCode = btn.dataset.userCode;
+
+            openActionModal(action, formId, userName, userCode);
+        });
+
+        if (modalCloseBtn) modalCloseBtn.addEventListener('click', closeActionModal);
+        if (modalCancelBtn) modalCancelBtn.addEventListener('click', closeActionModal);
+
+        if (confirmModal) {
+            confirmModal.addEventListener('click', (e) => {
+                if (e.target === confirmModal) {
+                    closeActionModal();
+                }
+            });
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && confirmModal && confirmModal.classList.contains('is-active')) {
+                closeActionModal();
+            }
+        });
+
+        if (modalConfirmBtn) {
+            modalConfirmBtn.addEventListener('click', () => {
+                if (!activeTargetFormId) return;
+                const targetForm = document.getElementById(activeTargetFormId);
+                if (!targetForm) return;
+
+                if (activeActionType === 'regenerate') {
+                    let passwordToUse = '';
+                    if (activePasswordMode === 'custom') {
+                        const customPass = (modalCustomPasswordInput.value || '').trim();
+                        if (customPass.length < 6) {
+                            if (customPasswordError) customPasswordError.style.display = 'flex';
+                            modalCustomPasswordInput.classList.add('is-invalid');
+                            modalCustomPasswordInput.focus();
+                            modalCustomPasswordInput.classList.remove('field-shake');
+                            void modalCustomPasswordInput.offsetWidth;
+                            modalCustomPasswordInput.classList.add('field-shake');
+                            setTimeout(() => modalCustomPasswordInput.classList.remove('field-shake'), 400);
+                            return;
+                        }
+                        passwordToUse = customPass;
+                    } else {
+                        // auto-generate mode
+                        passwordToUse = previewGeneratedPassword.textContent.trim();
+                    }
+
+                    // Inject custom_password hidden input into target form
+                    let passInput = targetForm.querySelector('input[name="custom_password"]');
+                    if (!passInput) {
+                        passInput = document.createElement('input');
+                        passInput.type = 'hidden';
+                        passInput.name = 'custom_password';
+                        targetForm.appendChild(passInput);
+                    }
+                    passInput.value = passwordToUse;
+                }
+
+                modalConfirmBtn.disabled = true;
+                modalConfirmBtn.textContent = 'Processing...';
+                targetForm.submit();
+            });
+        }
+    });
+</script>
+@endpush

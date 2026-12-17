@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class OrderController extends Controller
@@ -31,7 +32,7 @@ class OrderController extends Controller
             'notes' => 'nullable|string',
             'items' => 'required|array|min:1',
             'items.*.name' => 'required|string',
-            'items.*.product_id' => 'nullable|integer',
+            'items.*.product_id' => 'nullable|integer|exists:products,id',
             'items.*.quantity' => 'required|integer|min:1',
             'items.*.price' => 'required|numeric|min:0',
             'items.*.customizations' => 'nullable|array',
@@ -42,27 +43,32 @@ class OrderController extends Controller
             $totalAmount += $item['price'] * $item['quantity'];
         }
 
-        $order = Order::create([
-            'order_number' => 'MM-' . strtoupper(Str::random(6)),
-            'customer_name' => $validated['customer_name'],
-            'customer_phone' => $validated['customer_phone'],
-            'delivery_address' => $validated['delivery_address'],
-            'payment_method' => $validated['payment_method'] ?? 'Cash on Delivery',
-            'notes' => $validated['notes'] ?? null,
-            'total_amount' => $totalAmount,
-            'status' => 'received',
-        ]);
-
-        foreach ($validated['items'] as $item) {
-            OrderItem::create([
-                'order_id' => $order->id,
-                'product_id' => $item['product_id'] ?? null,
-                'name' => $item['name'],
-                'quantity' => $item['quantity'],
-                'price' => $item['price'],
-                'customizations' => $item['customizations'] ?? null,
+        $order = DB::transaction(function () use ($request, $validated, $totalAmount) {
+            $order = Order::create([
+                'order_number' => 'MM-' . strtoupper(Str::random(6)),
+                'user_id' => $request->user('sanctum')?->id,
+                'customer_name' => $validated['customer_name'],
+                'customer_phone' => $validated['customer_phone'],
+                'delivery_address' => $validated['delivery_address'],
+                'payment_method' => $validated['payment_method'] ?? 'Cash on Delivery',
+                'notes' => $validated['notes'] ?? null,
+                'total_amount' => $totalAmount,
+                'status' => 'received',
             ]);
-        }
+
+            foreach ($validated['items'] as $item) {
+                OrderItem::create([
+                    'order_id' => $order->id,
+                    'product_id' => $item['product_id'] ?? null,
+                    'name' => $item['name'],
+                    'quantity' => $item['quantity'],
+                    'price' => $item['price'],
+                    'customizations' => $item['customizations'] ?? null,
+                ]);
+            }
+
+            return $order;
+        });
 
         return response()->json([
             'success' => true,

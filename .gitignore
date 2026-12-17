@@ -34,6 +34,9 @@ backend/storage/*.key
 backend/.env
 backend/.env.backup
 backend/.env.production
+backend/database/*.sqlite*
+backend/storage/logs/*.log
+*.pem
 backend/.phpunit.result.cache
 backend/Homestead.json
 backend/Homestead.yaml
