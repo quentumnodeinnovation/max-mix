@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/distributor_models.dart';
 import '../providers/distributor_provider.dart';
+import '../widgets/redyon_sub_header.dart';
 
 class MarketPlanStop {
   final String id;
@@ -175,7 +176,7 @@ class _MarketPlanScreenState extends State<MarketPlanScreen> {
   bool _showHowItWorks = false;
   bool _showAreaPartnersOnMap = false;
   bool _isMapExpanded = false;
-  double _sheetExtent = 0.42;
+  double _sheetExtent = 0.28;
   String _mapSearchQuery = '';
   Timer? _placeSearchDebounce;
   bool _searchingPlaces = false;
@@ -192,6 +193,7 @@ class _MarketPlanScreenState extends State<MarketPlanScreen> {
   final List<MarketPlanStop> _stops = [];
   List<SavedMarketPlan> _savedPlans = [];
   bool _loadingPlans = true;
+  bool _locatingMap = true;
   String? _editingPlanId;
 
   @override
@@ -210,6 +212,7 @@ class _MarketPlanScreenState extends State<MarketPlanScreen> {
   }
 
   Future<void> _initLocationAndTerritory() async {
+    if (mounted) setState(() => _locatingMap = true);
     final provider = context.read<DistributorProvider>();
     final user = provider.user;
     final polygon = _resolveTerritoryPolygon(provider);
@@ -244,11 +247,14 @@ class _MarketPlanScreenState extends State<MarketPlanScreen> {
             setState(() {
               _startLocation = gpsLatLng;
             });
+            _mapController.move(gpsLatLng, 14.5);
           }
         }
       }
     } catch (_) {
       // Keep distributor hub fallback
+    } finally {
+      if (mounted) setState(() => _locatingMap = false);
     }
   }
 
@@ -1151,119 +1157,20 @@ class _MarketPlanScreenState extends State<MarketPlanScreen> {
       backgroundColor: const Color(0xFFF6F8FC),
       body: Column(
         children: [
-          // Top Brand Bar (Matches See Your Visit / Partner Hub / App Shell)
-          Container(
-            width: double.infinity,
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(bottom: BorderSide(color: Color(0xFFF1F5F9), width: 1)),
-            ),
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'redyon',
-                        style: TextStyle(
-                          color: Color(0xFF1E293B),
-                          fontSize: 21,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.4,
-                          height: 1.05,
-                        ),
-                      ),
-                    ),
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
-                      child: const Icon(Icons.headset_mic_outlined, color: Color(0xFF334155), size: 19),
-                    ),
-                    const SizedBox(width: 10),
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Color(0xFF334155),
-                      ),
-                      child: const Icon(Icons.person_rounded, color: Colors.white, size: 20),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-
-          // Flush Market Plan Toolbar with Back Icon & Mode Switcher
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(10, 6, 12, 12),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(18)),
-              border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
-            ),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF334155), size: 18),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                    ),
-                    const SizedBox(width: 4),
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEEF2FF),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(Icons.route_rounded, color: Color(0xFF4F46E5), size: 20),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _activeTab == 0 ? 'Market Plan' : 'Saved Market Plans',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF1E293B),
-                            ),
-                          ),
-                          if ((provider.user?.territoryName ?? '').isNotEmpty)
-                            Text(
-                              provider.user!.territoryName!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                color: Color(0xFF64748B),
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    if (_activeTab == 0) ...[
+          // Dynamic Sub Header (No main redyon header)
+          RedyonSubHeader(
+            title: _activeTab == 0 ? 'Market Plan' : 'Saved Market Plans',
+            subtitle: (provider.user?.territoryName ?? '').isNotEmpty ? provider.user!.territoryName : null,
+            icon: Icons.route_rounded,
+            iconColor: const Color(0xFF4F46E5),
+            iconBgColor: const Color(0xFFEEF2FF),
+            trailing: _activeTab == 0
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
                       IconButton(
                         tooltip: _showAreaPartnersOnMap ? 'Hide Area Shops' : 'Show Area Shops',
+                        visualDensity: VisualDensity.compact,
                         icon: Icon(
                           Icons.storefront_outlined,
                           size: 20,
@@ -1278,6 +1185,7 @@ class _MarketPlanScreenState extends State<MarketPlanScreen> {
                       ),
                       IconButton(
                         tooltip: 'Save Market Plan',
+                        visualDensity: VisualDensity.compact,
                         icon: const Icon(Icons.save_outlined, size: 20, color: Color(0xFF334155)),
                         onPressed: () => _saveCurrentPlan(status: 'planned'),
                       ),
@@ -1297,51 +1205,52 @@ class _MarketPlanScreenState extends State<MarketPlanScreen> {
                           ),
                         ],
                       ),
-                    ] else
-                      IconButton(
-                        tooltip: 'Create New Plan',
-                        icon: const Icon(Icons.add_circle_outline_rounded, color: Color(0xFF1D4ED8)),
-                        onPressed: () {
-                          setState(() {
-                            _editingPlanId = null;
-                            _stops.clear();
-                            _activeTab = 0;
-                          });
-                        },
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Container(
-                    height: 38,
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(11),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: _ModeTabButton(
-                            label: 'Create Market Plan',
-                            selected: _activeTab == 0,
-                            onTap: () => setState(() => _activeTab = 0),
-                          ),
-                        ),
-                        Expanded(
-                          child: _ModeTabButton(
-                            label: 'View Market Plan${_savedPlans.isNotEmpty ? ' (${_savedPlans.length})' : ''}',
-                            selected: _activeTab == 1,
-                            onTap: () => setState(() => _activeTab = 1),
-                          ),
-                        ),
-                      ],
+                    ],
+                  )
+                : IconButton(
+                    tooltip: 'Create New Plan',
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.add_circle_outline_rounded, color: Color(0xFF1D4ED8)),
+                    onPressed: () {
+                      setState(() {
+                        _editingPlanId = null;
+                        _stops.clear();
+                        _activeTab = 0;
+                      });
+                    },
+                  ),
+          ),
+
+          // Compact Mode Switcher
+          Container(
+            width: double.infinity,
+            color: Colors.white,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: Container(
+              height: 36,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _ModeTabButton(
+                      label: 'Create Market Plan',
+                      selected: _activeTab == 0,
+                      onTap: () => setState(() => _activeTab = 0),
                     ),
                   ),
-                ),
-              ],
+                  Expanded(
+                    child: _ModeTabButton(
+                      label: 'View Market Plan${_savedPlans.isNotEmpty ? ' (${_savedPlans.length})' : ''}',
+                      selected: _activeTab == 1,
+                      onTap: () => setState(() => _activeTab = 1),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
 
@@ -1385,6 +1294,7 @@ class _MarketPlanScreenState extends State<MarketPlanScreen> {
                 options: MapOptions(
                   initialCenter: _startLocation,
                   initialZoom: _currentZoom,
+                  backgroundColor: const Color(0xFFF1F5F9),
                   onTap: (_, latLng) => _onMapTap(latLng),
                   onPositionChanged: (pos, _) {
                     _currentZoom = pos.zoom;
@@ -1395,6 +1305,7 @@ class _MarketPlanScreenState extends State<MarketPlanScreen> {
                     urlTemplate: 'https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
                     subdomains: const ['0', '1', '2', '3'],
                     userAgentPackageName: 'com.redyon.app',
+                    tileDisplay: const TileDisplay.fadeIn(duration: Duration(milliseconds: 220)),
                   ),
 
                   // Territory Boundary Polygon
@@ -1921,12 +1832,32 @@ class _MarketPlanScreenState extends State<MarketPlanScreen> {
                 ),
               ),
 
-              // Floating "+ Add Stop" button cleanly anchored 12px above the bottom sheet
+              // Rapido-style GPS Reload / Re-center + "+ Add Stop" floating buttons
               Positioned(
                 right: 14,
                 bottom: _isMapExpanded ? 86 : (_sheetExtent * constraints.maxHeight) + 12,
                 child: Column(
                   children: [
+                    Material(
+                      color: Colors.white,
+                      elevation: 4,
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: _initLocationAndTerritory,
+                        child: SizedBox(
+                          width: 40,
+                          height: 40,
+                          child: _locatingMap
+                              ? const Padding(
+                                  padding: EdgeInsets.all(10),
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF1D4ED8)),
+                                )
+                              : const Icon(Icons.my_location_rounded, size: 20, color: Color(0xFF1E293B)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                     FloatingActionButton.small(
                       heroTag: 'market_plan_add_stop',
                       backgroundColor: const Color(0xFF1D4ED8),
@@ -2019,8 +1950,8 @@ class _MarketPlanScreenState extends State<MarketPlanScreen> {
                     return false;
                   },
                   child: DraggableScrollableSheet(
-                    initialChildSize: 0.42,
-                    minChildSize: 0.24,
+                    initialChildSize: 0.28,
+                    minChildSize: 0.22,
                     maxChildSize: 0.80,
                     builder: (context, scrollController) {
                       return Container(

@@ -8,7 +8,12 @@
             @endif
         </td>
         <td>
-            <div style="font-weight:700;color:#0F172A;">{{ $item->name }}</div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span style="font-weight:700;color:#0F172A;">{{ $item->name }}</span>
+                <span style="padding:1px 7px;border-radius:999px;font-size:10px;font-weight:700;background:{{ $item->is_active ? '#ECFDF5' : '#FEF3C7' }};color:{{ $item->is_active ? '#059669' : '#B45309' }};">
+                    {{ $item->is_active ? 'Published' : 'Draft' }}
+                </span>
+            </div>
             <div style="font-size:11.5px;color:#64748B;">{{ $item->sku }} &bull; Size: {{ $item->size }}</div>
         </td>
         <td style="color:#334155;">

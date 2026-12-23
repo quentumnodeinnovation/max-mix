@@ -67,9 +67,11 @@ class DistributorFieldController extends Controller
         $ordersTotal = (clone $ordersQuery)->count();
         $ordersPaid = (clone $ordersQuery)->where('status', 'delivered')->count();
         $ordersPending = (clone $ordersQuery)->where('status', '!=', 'delivered')->count();
-        $ordersTotalValue = round((float) (clone $ordersQuery)->sum('total_amount'), 2);
+        $ordersTotalValue = round((float) (clone $ordersQuery)->where('status', '!=', 'cancelled')->sum('total_amount'), 2);
         $ordersPaidValue = round((float) (clone $ordersQuery)->where('status', 'delivered')->sum('total_amount'), 2);
         $ordersPendingValue = round((float) (clone $ordersQuery)->where('status', '!=', 'delivered')->sum('total_amount'), 2);
+        $salesTarget = round((float) ($user->sales_target ?? 0), 2);
+        $salesAchieved = $ordersTotalValue;
 
         $recentOrders = (clone $ordersQuery)
             ->latest()
@@ -109,6 +111,8 @@ class DistributorFieldController extends Controller
                 'orders_total_value' => $ordersTotalValue,
                 'orders_paid_value' => $ordersPaidValue,
                 'orders_pending_value' => $ordersPendingValue,
+                'sales_target' => $salesTarget,
+                'sales_achieved' => $salesAchieved,
                 'recent_orders' => $recentOrders,
             ],
         ]);
@@ -282,6 +286,66 @@ class DistributorFieldController extends Controller
             $query->where('distributor_id', $user->id);
         }
 
+        if ($request->boolean('visit_only')) {
+            $query->where('is_partner', false);
+        }
+
+        $status = strtolower(trim((string) $request->input('status', '')));
+        if ($status !== '' && $status !== 'all') {
+            $query->where('status', $status);
+        }
+
+        $area = strtolower(trim((string) $request->input('area', '')));
+        if ($area === 'green') {
+            $query->where('is_yellow_conflict', false)->where('status', '!=', 'rejected');
+        } elseif ($area === 'yellow') {
+            $query->where('is_yellow_conflict', true);
+        }
+
+        $fromDate = trim((string) $request->input('from_date', ''));
+        $toDate = trim((string) $request->input('to_date', ''));
+        if ($fromDate !== '' && $toDate !== '') {
+            $query->whereBetween('created_at', [
+                \Carbon\Carbon::parse($fromDate)->startOfDay(),
+                \Carbon\Carbon::parse($toDate)->endOfDay(),
+            ]);
+        } elseif ($fromDate !== '' || $toDate !== '') {
+            $singleDate = $fromDate !== '' ? $fromDate : $toDate;
+            $query->whereDate('created_at', \Carbon\Carbon::parse($singleDate)->toDateString());
+        }
+
+        $search = trim((string) $request->input('search', ''));
+        if ($search !== '') {
+            $query->where(function ($sub) use ($search) {
+                $sub->where('shop_name', 'like', "%{$search}%")
+                    ->orWhere('owner_name', 'like', "%{$search}%")
+                    ->orWhere('phone', 'like', "%{$search}%")
+                    ->orWhere('city', 'like', "%{$search}%")
+                    ->orWhere('address', 'like', "%{$search}%")
+                    ->orWhere('agent_code', 'like', "%{$search}%")
+                    ->orWhere('serial_number_1', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->has('page') || $request->has('per_page')) {
+            $perPage = max(1, min((int) $request->input('per_page', 20), 100));
+            $page = max(1, (int) $request->input('page', 1));
+            $paginator = $query->paginate($perPage, ['*'], 'page', $page);
+
+            return response()->json([
+                'success' => true,
+                'min_distance_m' => $user->effectiveRadiusMeters(),
+                'data' => $paginator->items(),
+                'meta' => [
+                    'current_page' => $paginator->currentPage(),
+                    'last_page' => $paginator->lastPage(),
+                    'per_page' => $paginator->perPage(),
+                    'total' => $paginator->total(),
+                    'has_more' => $paginator->hasMorePages(),
+                ],
+            ]);
+        }
+
         return response()->json([
             'success' => true,
             'min_distance_m' => $user->effectiveRadiusMeters(),
@@ -421,8 +485,8 @@ class DistributorFieldController extends Controller
             'pincode' => ['nullable', 'string', 'max:20'],
             'district' => ['nullable', 'string', 'max:120'],
             'state' => ['nullable', 'string', 'max:120'],
-            'gst_number' => ['nullable', 'string', 'max:50'],
-            'pan_number' => ['nullable', 'string', 'max:50'],
+            'gst_number' => ['nullable', 'string', 'max:15', 'regex:/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/'],
+            'pan_number' => ['nullable', 'string', 'max:10', 'regex:/^[A-Z]{5}[0-9]{4}[A-Z]$/'],
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
             'tracking_session_id' => ['nullable', 'integer', 'exists:tracking_sessions,id'],
@@ -431,6 +495,25 @@ class DistributorFieldController extends Controller
             'selfie_photo' => ['nullable', 'image', 'max:10240'],
             'initial_note' => ['nullable', 'string', 'max:500'],
         ]);
+
+        // Enforce unique primary mobile number across visits
+        $digits = preg_replace('/\D+/', '', $validated['phone']);
+        $last10 = strlen($digits) >= 10 ? substr($digits, -10) : $digits;
+        $duplicatePhone = Agent::where(function ($q) use ($validated, $last10) {
+            $q->where('phone', $validated['phone']);
+            if ($last10 !== '') {
+                $q->orWhere('phone', 'like', '%' . $last10);
+            }
+        })->exists();
+
+        if ($duplicatePhone) {
+            return response()->json([
+                'message' => 'Already visit in this number is done.',
+                'errors' => [
+                    'phone' => ['Already visit in this number is done.'],
+                ],
+            ], 422);
+        }
 
         $user = $request->user();
         $minDistanceM = (int) \App\Models\AppSetting::getInt('agent_min_distance_m', 500);

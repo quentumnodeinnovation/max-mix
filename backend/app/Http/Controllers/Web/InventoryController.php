@@ -26,7 +26,6 @@ class InventoryController extends Controller
         $distributorId = $request->query('distributor_id');
 
         $productsQuery = ClothingItem::with(['distributorStocks.distributor:id,name,distributor_code'])
-            ->where('is_active', true)
             ->orderByDesc('id');
 
         if ($category !== '') {
@@ -57,8 +56,8 @@ class InventoryController extends Controller
             ]);
         }
 
-        $categories = ClothingItem::where('is_active', true)->distinct()->orderBy('category')->pluck('category');
-        $allProducts = ClothingItem::where('is_active', true)->orderBy('name')->get();
+        $categories = ClothingItem::distinct()->orderBy('category')->pluck('category');
+        $allProducts = ClothingItem::orderBy('name')->get();
         $distributors = User::where('role', 'distributor')->orderBy('name')->get(['id', 'name', 'distributor_code', 'territory_name']);
 
         return view('inventory.index', compact(
@@ -88,13 +87,17 @@ class InventoryController extends Controller
     public function create(): View
     {
         $saved = $this->savedProductSuggestions();
-        return view('inventory.create', compact('saved'));
+        $categories = \App\Models\ProductCategory::where('is_active', true)->orderBy('name')->pluck('name')->all();
+        $styles = \App\Models\ProductStyle::where('is_active', true)->orderBy('name')->pluck('name')->all();
+        $fabrics = \App\Models\ProductFabric::where('is_active', true)->orderBy('name')->pluck('name')->all();
+        $fits = \App\Models\ProductFit::where('is_active', true)->orderBy('name')->pluck('name')->all();
+        return view('inventory.create', compact('saved', 'categories', 'styles', 'fabrics', 'fits'));
     }
 
     public function storeProduct(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'sku' => ['required', 'string', 'max:60', 'unique:clothing_items,sku'],
+            'sku' => ['nullable', 'string', 'max:60', 'unique:clothing_items,sku'],
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:5000'],
             'category' => ['required', 'string', 'max:80'],
@@ -104,9 +107,25 @@ class InventoryController extends Controller
             'size' => ['nullable', 'string', 'max:255'],
             'size_ratios' => ['nullable', 'array'],
             'size_ratios.*' => ['nullable', 'string', 'max:80'],
+            'row_pieces_per_set' => ['nullable', 'array'],
+            'row_pieces_per_set.*' => ['nullable', 'integer', 'min:1'],
+            'row_min_qty' => ['nullable', 'array'],
+            'row_min_qty.*' => ['nullable', 'integer', 'min:1'],
+            'available_sets' => ['nullable', 'array'],
+            'available_sets.*' => ['nullable', 'integer', 'min:0'],
             'color' => ['nullable', 'string', 'max:255'],
             'color_mode' => ['nullable', 'in:optional,all_compulsory,min_colors'],
             'min_colors' => ['nullable', 'integer', 'min:1'],
+            'color_variant_names' => ['nullable', 'array'],
+            'color_variant_names.*' => ['nullable', 'string', 'max:80'],
+            'color_variant_codes' => ['nullable', 'array'],
+            'color_variant_codes.*' => ['nullable', 'string', 'max:30'],
+            'color_variant_groups' => ['nullable', 'array'],
+            'color_variant_groups.*' => ['nullable', 'string', 'max:60'],
+            'color_variant_existing_paths' => ['nullable', 'array'],
+            'color_variant_existing_paths.*' => ['nullable', 'string', 'max:255'],
+            'color_variant_photos' => ['nullable', 'array'],
+            'color_variant_photos.*' => ['nullable', 'image', 'max:4096'],
             'wholesale_price' => ['required', 'numeric', 'min:0'],
             'mrp' => ['required', 'numeric', 'min:0'],
             'stock_type' => ['required', 'in:ready,forward'],
@@ -133,24 +152,37 @@ class InventoryController extends Controller
             }
         }
 
-        $sizeRatios = array_values(array_filter(array_map(
-            fn ($r) => trim((string) $r),
-            $validated['size_ratios'] ?? []
-        ), fn ($r) => $r !== ''));
+        $ratioPayload = $this->buildSizeRatioPayload(
+            $validated,
+            (int) $validated['pieces_per_set'],
+            (int) $validated['min_qty'],
+            (int) $validated['factory_stock']
+        );
+        $sizeRatios = $ratioPayload['size_ratios'];
 
         $sizeText = ! empty($validated['size'])
             ? trim($validated['size'])
             : (! empty($sizeRatios) ? implode(' | ', $sizeRatios) : 'M, L, XL');
 
+        $colorVariants = $this->buildColorVariantsPayload($request, $validated);
         $colorRaw = ! empty($validated['color']) ? trim($validated['color']) : '';
         $colorsArray = $colorRaw !== ''
             ? array_values(array_filter(array_map('trim', explode(',', $colorRaw)), fn ($c) => $c !== ''))
             : [];
+        if (! empty($colorVariants)) {
+            $colorsArray = array_values(array_unique(
+                array_map(fn ($v) => $v['name'], $colorVariants)
+            ));
+            $colorRaw = implode(', ', $colorsArray);
+        }
 
         $isForward = $validated['stock_type'] === 'forward';
+        $skuValue = ! empty($validated['sku'])
+            ? strtoupper(trim($validated['sku']))
+            : 'RDY-' . strtoupper(substr(uniqid('', true), -6));
 
         ClothingItem::create([
-            'sku' => strtoupper(trim($validated['sku'])),
+            'sku' => $skuValue,
             'name' => trim($validated['name']),
             'description' => ! empty($validated['description']) ? trim($validated['description']) : null,
             'category' => trim($validated['category']),
@@ -159,8 +191,10 @@ class InventoryController extends Controller
             'fit' => ! empty($validated['fit']) ? trim($validated['fit']) : null,
             'size' => $sizeText,
             'size_ratios' => $sizeRatios,
+            'size_ratio_details' => $ratioPayload['size_ratio_details'],
             'color' => $colorRaw !== '' ? $colorRaw : null,
             'colors' => $colorsArray,
+            'color_variants' => $colorVariants,
             'color_mode' => $validated['color_mode'] ?? 'optional',
             'min_colors' => (int) ($validated['min_colors'] ?? 1),
             'wholesale_price' => (float) $validated['wholesale_price'],
@@ -169,13 +203,14 @@ class InventoryController extends Controller
             'stock_type' => $validated['stock_type'],
             'forward_delivery_days' => $isForward ? ($validated['forward_delivery_days'] ?? null) : null,
             'forward_status' => $isForward ? ($validated['forward_status'] ?? 'on_production') : null,
-            'factory_stock' => (int) $validated['factory_stock'],
-            'pieces_per_set' => (int) $validated['pieces_per_set'],
-            'min_qty' => (int) $validated['min_qty'],
+            'factory_stock' => $ratioPayload['factory_stock'],
+            'pieces_per_set' => $ratioPayload['pieces_per_set'],
+            'min_qty' => $ratioPayload['min_qty'],
             'image_path' => $imagePath,
             'gallery_images' => $galleryPaths,
-            'insta_link' => ! empty($validated['insta_link']) ? trim($validated['insta_link']) : null,
-            'is_active' => true,
+            'insta_link' => $validated['insta_link'] ?? null,
+            'is_active' => $request->boolean('is_active', false),
+            'show_on_home' => $request->boolean('show_on_home', false),
         ]);
 
         return redirect()->route('inventory.index')->with('success', 'Product added to REDYON Factory Catalog! Distributors can now purchase it.');
@@ -445,13 +480,33 @@ class InventoryController extends Controller
     public function editProduct(ClothingItem $item): View
     {
         $saved = $this->savedProductSuggestions();
-        return view('inventory.edit', compact('item', 'saved'));
+        $categories = \App\Models\ProductCategory::where('is_active', true)->orderBy('name')->pluck('name')->all();
+        if ($item->category && ! in_array($item->category, $categories, true)) {
+            $categories[] = $item->category;
+            sort($categories);
+        }
+        $styles = \App\Models\ProductStyle::where('is_active', true)->orderBy('name')->pluck('name')->all();
+        if ($item->style && ! in_array($item->style, $styles, true)) {
+            $styles[] = $item->style;
+            sort($styles);
+        }
+        $fabrics = \App\Models\ProductFabric::where('is_active', true)->orderBy('name')->pluck('name')->all();
+        if ($item->fabric && ! in_array($item->fabric, $fabrics, true)) {
+            $fabrics[] = $item->fabric;
+            sort($fabrics);
+        }
+        $fits = \App\Models\ProductFit::where('is_active', true)->orderBy('name')->pluck('name')->all();
+        if ($item->fit && ! in_array($item->fit, $fits, true)) {
+            $fits[] = $item->fit;
+            sort($fits);
+        }
+        return view('inventory.edit', compact('item', 'saved', 'categories', 'styles', 'fabrics', 'fits'));
     }
 
     public function updateProduct(Request $request, ClothingItem $item): RedirectResponse
     {
         $validated = $request->validate([
-            'sku' => ['required', 'string', 'max:60', 'unique:clothing_items,sku,' . $item->id],
+            'sku' => ['nullable', 'string', 'max:60', 'unique:clothing_items,sku,' . $item->id],
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:5000'],
             'category' => ['required', 'string', 'max:80'],
@@ -461,9 +516,25 @@ class InventoryController extends Controller
             'size' => ['nullable', 'string', 'max:255'],
             'size_ratios' => ['nullable', 'array'],
             'size_ratios.*' => ['nullable', 'string', 'max:80'],
+            'row_pieces_per_set' => ['nullable', 'array'],
+            'row_pieces_per_set.*' => ['nullable', 'integer', 'min:1'],
+            'row_min_qty' => ['nullable', 'array'],
+            'row_min_qty.*' => ['nullable', 'integer', 'min:1'],
+            'available_sets' => ['nullable', 'array'],
+            'available_sets.*' => ['nullable', 'integer', 'min:0'],
             'color' => ['nullable', 'string', 'max:255'],
             'color_mode' => ['nullable', 'in:optional,all_compulsory,min_colors'],
             'min_colors' => ['nullable', 'integer', 'min:1'],
+            'color_variant_names' => ['nullable', 'array'],
+            'color_variant_names.*' => ['nullable', 'string', 'max:80'],
+            'color_variant_codes' => ['nullable', 'array'],
+            'color_variant_codes.*' => ['nullable', 'string', 'max:30'],
+            'color_variant_groups' => ['nullable', 'array'],
+            'color_variant_groups.*' => ['nullable', 'string', 'max:60'],
+            'color_variant_existing_paths' => ['nullable', 'array'],
+            'color_variant_existing_paths.*' => ['nullable', 'string', 'max:255'],
+            'color_variant_photos' => ['nullable', 'array'],
+            'color_variant_photos.*' => ['nullable', 'image', 'max:4096'],
             'wholesale_price' => ['required', 'numeric', 'min:0'],
             'mrp' => ['required', 'numeric', 'min:0'],
             'stock_type' => ['required', 'in:ready,forward'],
@@ -512,24 +583,37 @@ class InventoryController extends Controller
             }
         }
 
-        $sizeRatios = array_values(array_filter(array_map(
-            fn ($r) => trim((string) $r),
-            $validated['size_ratios'] ?? []
-        ), fn ($r) => $r !== ''));
+        $ratioPayload = $this->buildSizeRatioPayload(
+            $validated,
+            (int) $validated['pieces_per_set'],
+            (int) $validated['min_qty'],
+            (int) $validated['factory_stock']
+        );
+        $sizeRatios = $ratioPayload['size_ratios'];
 
         $sizeText = ! empty($validated['size'])
             ? trim($validated['size'])
             : (! empty($sizeRatios) ? implode(' | ', $sizeRatios) : ($item->size ?: 'M, L, XL'));
 
+        $colorVariants = $this->buildColorVariantsPayload($request, $validated);
         $colorRaw = ! empty($validated['color']) ? trim($validated['color']) : '';
         $colorsArray = $colorRaw !== ''
             ? array_values(array_filter(array_map('trim', explode(',', $colorRaw)), fn ($c) => $c !== ''))
             : [];
+        if (! empty($colorVariants)) {
+            $colorsArray = array_values(array_unique(
+                array_map(fn ($v) => $v['name'], $colorVariants)
+            ));
+            $colorRaw = implode(', ', $colorsArray);
+        }
 
         $isForward = $validated['stock_type'] === 'forward';
+        $skuValue = ! empty($validated['sku'])
+            ? strtoupper(trim($validated['sku']))
+            : ($item->sku ?: 'RDY-' . strtoupper(substr(uniqid('', true), -6)));
 
         $item->update([
-            'sku' => strtoupper(trim($validated['sku'])),
+            'sku' => $skuValue,
             'name' => trim($validated['name']),
             'description' => ! empty($validated['description']) ? trim($validated['description']) : null,
             'category' => trim($validated['category']),
@@ -538,8 +622,10 @@ class InventoryController extends Controller
             'fit' => ! empty($validated['fit']) ? trim($validated['fit']) : null,
             'size' => $sizeText,
             'size_ratios' => $sizeRatios,
+            'size_ratio_details' => $ratioPayload['size_ratio_details'],
             'color' => $colorRaw !== '' ? $colorRaw : null,
             'colors' => $colorsArray,
+            'color_variants' => $colorVariants,
             'color_mode' => $validated['color_mode'] ?? ($item->color_mode ?? 'optional'),
             'min_colors' => (int) ($validated['min_colors'] ?? ($item->min_colors ?? 1)),
             'wholesale_price' => (float) $validated['wholesale_price'],
@@ -547,12 +633,14 @@ class InventoryController extends Controller
             'stock_type' => $validated['stock_type'],
             'forward_delivery_days' => $isForward ? ($validated['forward_delivery_days'] ?? $item->forward_delivery_days) : null,
             'forward_status' => $isForward ? ($validated['forward_status'] ?? ($item->forward_status ?? 'on_production')) : null,
-            'factory_stock' => (int) $validated['factory_stock'],
-            'pieces_per_set' => (int) $validated['pieces_per_set'],
-            'min_qty' => (int) $validated['min_qty'],
+            'factory_stock' => $ratioPayload['factory_stock'],
+            'pieces_per_set' => $ratioPayload['pieces_per_set'],
+            'min_qty' => $ratioPayload['min_qty'],
             'image_path' => $imagePath,
             'gallery_images' => $galleryPaths,
             'insta_link' => ! empty($validated['insta_link']) ? trim($validated['insta_link']) : null,
+            'is_active' => $request->boolean('is_active', $item->is_active),
+            'show_on_home' => $request->boolean('show_on_home', $item->show_on_home),
         ]);
 
         return redirect()->route('inventory.products.edit', $item)->with('success', 'Product updated successfully!');
@@ -566,5 +654,100 @@ class InventoryController extends Controller
         $item->update(['is_active' => false]);
 
         return redirect()->route('inventory.index')->with('success', 'Product removed from active catalog.');
+    }
+
+    /**
+     * Build per-size-ratio configuration array and aggregate totals from form inputs.
+     */
+    private function buildSizeRatioPayload(array $validated, int $fallbackPps, int $fallbackMinQty, int $fallbackStock): array
+    {
+        $rawSizes = $validated['size_ratios'] ?? [];
+        $rawPps = $validated['row_pieces_per_set'] ?? [];
+        $rawMin = $validated['row_min_qty'] ?? [];
+        $rawSets = $validated['available_sets'] ?? [];
+
+        $sizeRatios = [];
+        $details = [];
+        $totalStock = 0;
+
+        foreach ($rawSizes as $idx => $rawSize) {
+            $sz = trim((string) $rawSize);
+            if ($sz === '') {
+                continue;
+            }
+            $pps = max(1, (int) ($rawPps[$idx] ?? $fallbackPps));
+            $availSets = max(0, (int) ($rawSets[$idx] ?? 0));
+            $minQty = max(1, (int) ($rawMin[$idx] ?? $fallbackMinQty));
+            if (($validated['stock_type'] ?? 'ready') !== 'forward' && $availSets > 0 && $minQty > $availSets) {
+                $minQty = $availSets;
+            }
+
+            $sizeRatios[] = $sz;
+            $details[] = [
+                'size' => $sz,
+                'pieces_per_set' => $pps,
+                'min_qty' => $minQty,
+                'available_sets' => $availSets,
+            ];
+            $totalStock += $pps * $availSets;
+        }
+
+        return [
+            'size_ratios' => $sizeRatios,
+            'size_ratio_details' => $details,
+            'factory_stock' => ! empty($details) ? $totalStock : $fallbackStock,
+            'pieces_per_set' => ! empty($details) ? $details[0]['pieces_per_set'] : $fallbackPps,
+            'min_qty' => ! empty($details) ? $details[0]['min_qty'] : $fallbackMinQty,
+        ];
+    }
+
+    /**
+     * Build color variants with optional group/set name and uploaded color photo.
+     */
+    private function buildColorVariantsPayload(Request $request, array $validated): array
+    {
+        $names = $validated['color_variant_names'] ?? [];
+        $codes = $validated['color_variant_codes'] ?? [];
+        $groups = $validated['color_variant_groups'] ?? [];
+        $existingPaths = $validated['color_variant_existing_paths'] ?? [];
+        $photos = $request->file('color_variant_photos', []);
+
+        $max = max(
+            count($names),
+            count($codes),
+            count($groups),
+            count($existingPaths),
+            is_array($photos) ? count($photos) : 0
+        );
+
+        $variants = [];
+        for ($idx = 0; $idx < $max; $idx++) {
+            $name = trim((string) ($names[$idx] ?? ''));
+            $code = trim((string) ($codes[$idx] ?? ''));
+            $group = trim((string) ($groups[$idx] ?? ''));
+            $imagePath = trim((string) ($existingPaths[$idx] ?? ''));
+            $hasNewPhoto = isset($photos[$idx]) && $photos[$idx] && $photos[$idx]->isValid();
+
+            if ($name === '' && $code === '' && $imagePath === '' && ! $hasNewPhoto) {
+                continue;
+            }
+
+            if ($hasNewPhoto) {
+                $imagePath = $photos[$idx]->store('products/colors', 'public');
+            }
+
+            if ($name === '') {
+                $name = $code !== '' ? $code : ('Color ' . ($idx + 1));
+            }
+
+            $variants[] = [
+                'name' => $name,
+                'code' => $code,
+                'group' => $group,
+                'image_path' => $imagePath,
+            ];
+        }
+
+        return $variants;
     }
 }

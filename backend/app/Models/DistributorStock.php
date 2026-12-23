@@ -7,9 +7,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class DistributorStock extends Model
 {
-    protected $fillable = ['distributor_id', 'clothing_item_id', 'quantity'];
+    protected $fillable = ['distributor_id', 'clothing_item_id', 'quantity', 'stock_breakdown'];
 
-    protected $casts = ['quantity' => 'integer'];
+    protected $casts = ['quantity' => 'integer', 'stock_breakdown' => 'array'];
 
     public function distributor(): BelongsTo
     {

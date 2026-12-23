@@ -1451,4 +1451,96 @@ function showVisitInInspector(v) {
         }
     });
 </script>
+
+<!-- Set Sales Target Modal -->
+<div class="action-modal-backdrop" id="targetSetModal" role="dialog" aria-modal="true" style="display:none;">
+    <div class="action-modal-card" style="max-width:440px;">
+        <button type="button" class="action-modal-close" id="targetModalCloseBtn" aria-label="Close dialog">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <line x1="18" y1="6" x2="6" y2="18"/>
+                <line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+        </button>
+        <form id="targetSetForm" method="POST" action="">
+            @csrf
+            @method('PATCH')
+            <div class="action-modal-body" style="flex-direction:column; gap:12px;">
+                <div>
+                    <h3 class="action-modal-title" style="margin-bottom:6px;">Set Sales Target</h3>
+                    <div class="action-modal-user-pill">
+                        <span id="targetModalUserName">Distributor</span>
+                        <span id="targetModalUserCode" class="font-mono"></span>
+                    </div>
+                </div>
+                <div>
+                    <label for="salesTargetInput" style="display:block; font-size:12px; font-weight:600; color:#475569; margin-bottom:6px;">
+                        Sales Target Amount (₹)
+                    </label>
+                    <input
+                        type="number"
+                        step="1"
+                        min="0"
+                        name="sales_target"
+                        id="salesTargetInput"
+                        class="form-control"
+                        placeholder="e.g. 1000000"
+                        required
+                        style="width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:10px; font-size:14px;"
+                    >
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-outline btn-sm target-preset-btn" data-amount="100000">₹1,00,000</button>
+                    <button type="button" class="btn btn-outline btn-sm target-preset-btn" data-amount="500000">₹5,00,000</button>
+                    <button type="button" class="btn btn-outline btn-sm target-preset-btn" data-amount="1000000">₹10,00,000</button>
+                    <button type="button" class="btn btn-outline btn-sm target-preset-btn" data-amount="2500000">₹25,00,000</button>
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:8px;">
+                    <button type="button" class="btn btn-outline" id="targetModalCancelBtn">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Target</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const targetModal = document.getElementById('targetSetModal');
+        const targetForm = document.getElementById('targetSetForm');
+        const targetInput = document.getElementById('salesTargetInput');
+        const targetUserName = document.getElementById('targetModalUserName');
+        const targetUserCode = document.getElementById('targetModalUserCode');
+        const closeBtn = document.getElementById('targetModalCloseBtn');
+        const cancelBtn = document.getElementById('targetModalCancelBtn');
+
+        document.addEventListener('click', function (e) {
+            const btn = e.target.closest('[data-open-target-modal]');
+            if (!btn) return;
+            targetForm.action = btn.getAttribute('data-action-url') || '';
+            targetUserName.textContent = btn.getAttribute('data-user-name') || 'Distributor';
+            targetUserCode.textContent = btn.getAttribute('data-user-code') || '';
+            const cur = parseFloat(btn.getAttribute('data-current-target') || '0');
+            targetInput.value = cur > 0 ? Math.round(cur) : '';
+            targetModal.style.display = 'flex';
+            setTimeout(() => targetInput.focus(), 80);
+        });
+
+        document.querySelectorAll('.target-preset-btn').forEach(function (preset) {
+            preset.addEventListener('click', function () {
+                targetInput.value = preset.getAttribute('data-amount') || '0';
+            });
+        });
+
+        function closeTargetModal() {
+            targetModal.style.display = 'none';
+        }
+        if (closeBtn) closeBtn.addEventListener('click', closeTargetModal);
+        if (cancelBtn) cancelBtn.addEventListener('click', closeTargetModal);
+        if (targetModal) {
+            targetModal.addEventListener('click', function (e) {
+                if (e.target === targetModal) closeTargetModal();
+            });
+        }
+    });
+</script>
 @endpush

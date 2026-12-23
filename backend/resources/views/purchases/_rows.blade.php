@@ -3,6 +3,7 @@
         $st = strtolower($purchase->status);
         $stBg = match($st) {
             'delivered', 'approved' => '#ECFDF5',
+            'packing' => '#EEF2FF',
             'dispatched' => '#F0F9FF',
             'cancelled', 'delayed' => '#FEF2F2',
             'hold' => '#FFFBEB',
@@ -10,6 +11,7 @@
         };
         $stColor = match($st) {
             'delivered', 'approved' => '#16A34A',
+            'packing' => '#4F46E5',
             'dispatched' => '#0284C7',
             'cancelled', 'delayed' => '#DC2626',
             'hold' => '#D97706',
@@ -27,7 +29,7 @@
             'id' => $purchase->id,
             'purchase_number' => $purchase->purchase_number,
             'distributor_name' => $purchase->distributor?->name ?? 'Distributor',
-            'status' => in_array($st, ['approved', 'dispatched', 'delivered', 'hold', 'delayed'], true) ? $st : 'dispatched',
+            'status' => in_array($st, ['pending', 'approved', 'packing', 'dispatched', 'delivered', 'hold', 'cancelled', 'delayed'], true) ? $st : 'dispatched',
             'courier_name' => $purchase->courier_name ?? '',
             'lr_number' => $purchase->lr_number ?? '',
             'shipping_address' => $defaultShipAddress,
@@ -59,7 +61,7 @@
             'total_amount' => (float) $purchase->total_amount,
             'edit_url' => route('purchases.edit', $purchase),
             'clone_url' => route('purchases.clone', $purchase),
-            'pdf_url' => in_array($st, ['approved', 'dispatched', 'delivered'], true) ? route('purchases.pdf', $purchase) : '',
+            'pdf_url' => in_array($st, ['approved', 'packing', 'dispatched', 'delivered'], true) ? route('purchases.pdf', $purchase) : '',
             'items' => $purchase->items->map(fn ($li) => [
                 'name' => $li->clothingItem?->name ?? 'Item',
                 'sku' => $li->clothingItem?->sku ?? '',

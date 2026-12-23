@@ -31,6 +31,7 @@ use Laravel\Sanctum\HasApiTokens;
     'longitude',
     'documents',
     'assigned_radius_m',
+    'sales_target',
     'phone',
     'avatar',
     'is_active',

@@ -723,56 +723,125 @@ class PurchaseDetailScreen extends StatelessWidget {
             style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF64748B), letterSpacing: 0.6),
           ),
           const SizedBox(height: 8),
-          ...items.map((li) {
-            final item = li['clothing_item'] as Map<String, dynamic>?;
-            final imageUrl = (item?['image_url'] ?? '').toString().trim();
-            final qty = (li['quantity'] as num?)?.toInt() ?? 0;
-            final unitPrice = (li['unit_price'] as num?)?.toDouble() ?? 0.0;
-            final lineTotal = (li['line_total'] as num?)?.toDouble() ?? 0.0;
+          ...() {
+            final notesRaw = (purchase['notes'] ?? '').toString();
+            final breakdownLines = <String>[];
+            if (notesRaw.contains('[Combo & Size Breakdown]')) {
+              final parts = notesRaw.split('[Combo & Size Breakdown]');
+              if (parts.length > 1) {
+                for (final rawL in parts[1].split('\n')) {
+                  final t = rawL.trim();
+                  if (t.startsWith('•')) {
+                    breakdownLines.add(t.substring(1).trim());
+                  }
+                }
+              }
+            }
+            return items.map((li) {
+              final item = li['clothing_item'] as Map<String, dynamic>?;
+              final itemName = (item?['name'] ?? 'Product').toString().trim();
+              final imageUrl = (item?['image_url'] ?? '').toString().trim();
+              final qty = (li['quantity'] as num?)?.toInt() ?? 0;
+              final unitPrice = (li['unit_price'] as num?)?.toDouble() ?? 0.0;
+              final lineTotal = (li['line_total'] as num?)?.toDouble() ?? 0.0;
+              final matchedBreakdowns = breakdownLines
+                  .where((l) => itemName.isNotEmpty && l.toLowerCase().startsWith('${itemName.toLowerCase()} |'))
+                  .toList();
 
-            return Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.all(11),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(13),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              child: Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Container(
-                      width: 62,
-                      height: 62,
-                      color: const Color(0xFFF1F5F9),
-                      child: imageUrl.isNotEmpty
-                          ? Image.network(imageUrl, fit: BoxFit.cover)
-                          : const Icon(Icons.checkroom_rounded, color: Color(0xFF2E5AAC)),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              return Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(11),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        Text((item?['name'] ?? 'Product').toString(), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
-                        Text('${item?['sku'] ?? ''} • Size: ${item?['size'] ?? ''}', style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B))),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            Text('$qty pcs × ₹${unitPrice.toStringAsFixed(0)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF1D4ED8))),
-                            const Spacer(),
-                            Text('₹${lineTotal.toStringAsFixed(0)}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
-                          ],
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            width: 62,
+                            height: 62,
+                            color: const Color(0xFFF1F5F9),
+                            child: imageUrl.isNotEmpty
+                                ? Image.network(imageUrl, fit: BoxFit.cover)
+                                : const Icon(Icons.checkroom_rounded, color: Color(0xFF2E5AAC)),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(itemName, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+                              Text('${item?['sku'] ?? ''} • Size: ${item?['size'] ?? ''}', style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B))),
+                              const SizedBox(height: 4),
+                              Row(
+                                children: [
+                                  Text('$qty pcs × ₹${unitPrice.toStringAsFixed(0)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF1D4ED8))),
+                                  const Spacer(),
+                                  Text('₹${lineTotal.toStringAsFixed(0)}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                ],
-              ),
-            );
-          }),
+                    if (matchedBreakdowns.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      ...matchedBreakdowns.map((bd) {
+                        final segs = bd.split('|').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+                        final detailSegs = segs.length > 1 ? segs.sublist(1) : segs;
+                        final comboSeg = detailSegs.isNotEmpty ? detailSegs.first : '';
+                        final totalSeg = detailSegs.length > 1 ? detailSegs.last : '';
+                        final sizeSeg = detailSegs.length > 2 ? detailSegs.sublist(1, detailSegs.length - 1).join(' • ') : '';
+                        return Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(top: 4),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(9),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  if (comboSeg.isNotEmpty)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFECFDF5),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(comboSeg, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF059669))),
+                                    ),
+                                  const Spacer(),
+                                  if (totalSeg.isNotEmpty)
+                                    Text(totalSeg, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF1D4ED8))),
+                                ],
+                              ),
+                              if (sizeSeg.isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                Text(sizeSeg, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF334155))),
+                              ],
+                            ],
+                          ),
+                        );
+                      }),
+                    ],
+                  ],
+                ),
+              );
+            });
+          }(),
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.all(14),

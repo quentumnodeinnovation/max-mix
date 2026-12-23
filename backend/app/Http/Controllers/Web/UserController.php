@@ -388,6 +388,23 @@ class UserController extends Controller
             ->with('success', 'User "' . $name . '" deleted.');
     }
 
+    public function updateTarget(Request $request, User $user): RedirectResponse
+    {
+        if ($redirect = $this->ensureAdmin($request)) {
+            return $redirect;
+        }
+
+        $validated = $request->validate([
+            'sales_target' => ['required', 'numeric', 'min:0', 'max:999999999'],
+        ]);
+
+        $target = round((float) $validated['sales_target'], 2);
+        $user->update(['sales_target' => $target]);
+
+        return redirect()->route('users.index')
+            ->with('success', 'Sales target updated for "' . $user->name . '" to ₹' . number_format($target, 0) . '.');
+    }
+
     public function profile(Request $request): View
     {
         $user = $request->user()->loadCount(['agents', 'trackingSessions']);

@@ -9,6 +9,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/distributor_models.dart';
 import '../providers/distributor_provider.dart';
 import '../utils/po_pdf_downloader.dart';
+import '../widgets/redyon_sub_header.dart';
+import '../widgets/status_animations.dart';
 import 'make_order_screen.dart';
 
 Route<T> _slideRoute<T>(Widget page) {
@@ -174,73 +176,14 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Clean Toolbar matching MarketVisitHubScreen
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(10, 6, 16, 14),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(bottom: Radius.circular(18)),
-                border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  IconButton(
-                    onPressed: widget.onBack ??
-                        () {
-                          if (Navigator.of(context).canPop()) {
-                            Navigator.of(context).pop();
-                          }
-                        },
-                    icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF334155), size: 18),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                  ),
-                  const SizedBox(width: 4),
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFEF2F2),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Icons.person_add_alt_1_rounded,
-                      color: Color(0xFFDC2626),
-                      size: 21,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Add Partner',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 16.5,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF1E293B),
-                          ),
-                        ),
-                        Text(
-                          'Add new partners, manage your partner family and grow together.',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w400,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+            // Sub Header matching MarketVisitHubScreen
+            RedyonSubHeader(
+              title: 'Add Partner',
+              subtitle: 'Add new partners, manage your partner family and grow together.',
+              icon: Icons.person_add_alt_1_rounded,
+              iconColor: const Color(0xFFDC2626),
+              iconBgColor: const Color(0xFFFEF2F2),
+              onBack: widget.onBack,
             ),
 
             Padding(
@@ -274,7 +217,6 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> {
                           'View your partner network in list or map view. Check details, status, performance and contact easily.',
                       icon: Icons.groups_rounded,
                       accentColor: const Color(0xFF2E5AAC),
-                      badgeText: partnersCount > 0 ? '$partnersCount Partners' : null,
                       onTap: () => setState(() => _activeSubView = 'see_family'),
                     ),
                   ),
@@ -723,51 +665,39 @@ class _SeeYourFamilyScreenState extends State<_SeeYourFamilyScreen> {
                 ),
                 const SizedBox(height: 12),
               ],
-              Row(
-                children: [
-                  Expanded(
-                    child: _InfoTile(icon: Icons.qr_code_2_rounded, label: 'Visit No.', value: partner.serialNumber1 ?? partner.agentCode),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  decoration: BoxDecoration(
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  Expanded(
-                    child: _InfoTile(icon: Icons.work_outline, label: 'Partner Type', value: partner.partnerType ?? 'Partner'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: _InfoTile(icon: Icons.phone_outlined, label: 'Primary Phone', value: partner.phone.isNotEmpty ? partner.phone : 'N/A'),
-                  ),
-                  if ((partner.secondaryPhone ?? '').trim().isNotEmpty)
-                    Expanded(
-                      child: _InfoTile(icon: Icons.phone_in_talk_outlined, label: 'Secondary Phone', value: partner.secondaryPhone!),
+                  child: Table(
+                    columnWidths: const {
+                      0: FixedColumnWidth(118),
+                      1: FlexColumnWidth(),
+                    },
+                    border: const TableBorder(
+                      horizontalInside: BorderSide(color: Color(0xFFE2E8F0), width: 1),
+                      verticalInside: BorderSide(color: Color(0xFFE2E8F0), width: 1),
                     ),
-                ],
-              ),
-              if ((partner.email ?? '').trim().isNotEmpty) ...[
-                const SizedBox(height: 10),
-                _InfoTile(icon: Icons.email_outlined, label: 'Email Address', value: partner.email!),
-              ],
-              if ((partner.aadhaarNumber ?? '').trim().isNotEmpty) ...[
-                const SizedBox(height: 10),
-                _InfoTile(icon: Icons.badge_outlined, label: 'Aadhaar Number', value: partner.aadhaarNumber!),
-              ],
-              const SizedBox(height: 10),
-              _InfoTile(icon: Icons.location_on_outlined, label: 'Full Address', value: addressStr.isNotEmpty ? addressStr : 'N/A'),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: _InfoTile(icon: Icons.description_outlined, label: 'GST No.', value: (partner.gstNumber ?? '').isNotEmpty ? partner.gstNumber! : 'Not Provided'),
+                    children: [
+                      _familyTableRow('Visit No.', partner.serialNumber1 ?? partner.agentCode),
+                      _familyTableRow('Primary Phone', partner.phone.isNotEmpty ? partner.phone : 'N/A'),
+                      if ((partner.secondaryPhone ?? '').trim().isNotEmpty)
+                        _familyTableRow('Secondary Phone', partner.secondaryPhone!),
+                      if ((partner.email ?? '').trim().isNotEmpty)
+                        _familyTableRow('Email Address', partner.email!),
+                      if ((partner.aadhaarNumber ?? '').trim().isNotEmpty)
+                        _familyTableRow('Aadhaar Number', partner.aadhaarNumber!),
+                      _familyTableRow('Full Address', addressStr.isNotEmpty ? addressStr : 'N/A'),
+                      _familyTableRow('GST No.', (partner.gstNumber ?? '').isNotEmpty ? partner.gstNumber! : 'Not Provided'),
+                      _familyTableRow('PAN No.', (partner.panNumber ?? '').isNotEmpty ? partner.panNumber! : 'Not Provided'),
+                      _familyTableRow('Added On', '${_fmtDate(addedAt)} • ${_fmtTime(addedAt)}'),
+                    ],
                   ),
-                  Expanded(
-                    child: _InfoTile(icon: Icons.credit_card_outlined, label: 'PAN No.', value: (partner.panNumber ?? '').isNotEmpty ? partner.panNumber! : 'Not Provided'),
-                  ),
-                ],
+                ),
               ),
-              const SizedBox(height: 10),
-              _InfoTile(icon: Icons.event_available_outlined, label: 'Added On', value: '${_fmtDate(addedAt)} • ${_fmtTime(addedAt)}'),
               const SizedBox(height: 18),
               Row(
                 children: [
@@ -922,54 +852,48 @@ class _SeeYourFamilyScreenState extends State<_SeeYourFamilyScreen> {
 
     final content = Column(
       children: [
-        if (widget.onBack != null)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(10, 4, 12, 6),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(bottom: BorderSide(color: Color(0xFFF1F5F9))),
-            ),
-            child: Row(
-              children: [
-                IconButton(
-                  onPressed: widget.onBack,
-                  icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF334155), size: 18),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: _showSearch
-                      ? TextField(
-                          autofocus: true,
-                          onChanged: _onSearchChanged,
-                          decoration: const InputDecoration(
-                            hintText: 'Search partner name, ID, city...',
-                            border: InputBorder.none,
-                            isDense: true,
-                          ),
-                        )
-                      : const Text(
-                          'SEE YOUR FAMILY',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
-                        ),
-                ),
-                IconButton(
-                  icon: Icon(_showSearch ? Icons.close : Icons.search_rounded, color: const Color(0xFF334155)),
-                  onPressed: () {
-                    setState(() {
-                      _showSearch = !_showSearch;
-                      if (!_showSearch) {
-                        _search = '';
-                        if (_useApiPagination) _fetchPartners(reset: true);
-                      }
-                    });
-                  },
-                ),
-              ],
-            ),
+        RedyonSubHeader(
+          title: 'See Your Family',
+          icon: Icons.groups_rounded,
+          iconColor: const Color(0xFF0052CC),
+          iconBgColor: const Color(0xFFEFF6FF),
+          onBack: widget.onBack,
+          trailing: IconButton(
+            visualDensity: VisualDensity.compact,
+            icon: Icon(_showSearch ? Icons.close : Icons.search_rounded, color: const Color(0xFF334155)),
+            onPressed: () {
+              setState(() {
+                _showSearch = !_showSearch;
+                if (!_showSearch) {
+                  _search = '';
+                  if (_useApiPagination) _fetchPartners(reset: true);
+                }
+              });
+            },
           ),
+          bottom: _showSearch
+              ? Container(
+                  height: 40,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: TextField(
+                    autofocus: true,
+                    onChanged: _onSearchChanged,
+                    decoration: const InputDecoration(
+                      hintText: 'Search partner name, ID, city...',
+                      hintStyle: TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+                      border: InputBorder.none,
+                      isDense: true,
+                      contentPadding: EdgeInsets.symmetric(vertical: 10),
+                    ),
+                  ),
+                )
+              : null,
+        ),
         // Compact IN LIST | IN MAP Segmented Toggle
           Container(
             color: Colors.white,
@@ -1407,16 +1331,39 @@ class _SeeYourFamilyScreenState extends State<_SeeYourFamilyScreen> {
     }
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
-        elevation: 0.5,
-        title: const Text(
-          'SEE YOUR FAMILY',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
-        ),
-      ),
       body: content,
+    );
+  }
+
+  TableRow _familyTableRow(String label, String value) {
+    return TableRow(
+      children: [
+        Container(
+          color: const Color(0xFFF8FAFC),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w500,
+              color: Color(0xFF64748B),
+            ),
+          ),
+        ),
+        Container(
+          color: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          child: Text(
+            value,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF0F172A),
+              height: 1.3,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1892,30 +1839,13 @@ class _BecomeFamilyScreenState extends State<BecomeFamilyScreen> {
 
     final bodyContent = Column(
       children: [
-        if (widget.onBack != null)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(10, 6, 16, 10),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
-            ),
-            child: Row(
-              children: [
-                IconButton(
-                  onPressed: widget.onBack,
-                  icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF334155), size: 18),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                ),
-                const SizedBox(width: 4),
-                const Text(
-                  'BECOME FAMILY',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
-                ),
-              ],
-            ),
-          ),
+        RedyonSubHeader(
+          title: 'Become Family',
+          icon: Icons.family_restroom_rounded,
+          iconColor: const Color(0xFF059669),
+          iconBgColor: const Color(0xFFECFDF5),
+          onBack: widget.onBack,
+        ),
         // Unified Search + Settings/Filter Icon Bar (No Today/Weekly/Monthly/6 Months tabs)
           Container(
             color: Colors.white,
@@ -2248,15 +2178,6 @@ class _BecomeFamilyScreenState extends State<BecomeFamilyScreen> {
     }
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
-        elevation: 0.5,
-        title: const Text(
-          'BECOME FAMILY',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
-        ),
-      ),
       body: bodyContent,
     );
   }
@@ -2329,30 +2250,13 @@ class _AddPartnerDetailScreenState extends State<AddPartnerDetailScreen> {
 
     final detailBody = Column(
       children: [
-        if (widget.onBack != null)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(10, 6, 16, 10),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
-            ),
-            child: Row(
-              children: [
-                IconButton(
-                  onPressed: widget.onBack,
-                  icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF334155), size: 18),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                ),
-                const SizedBox(width: 4),
-                const Text(
-                  'ADD PARTNER',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
-                ),
-              ],
-            ),
-          ),
+        RedyonSubHeader(
+          title: 'Add Partner',
+          icon: Icons.person_add_alt_1_rounded,
+          iconColor: const Color(0xFFDC2626),
+          iconBgColor: const Color(0xFFFEF2F2),
+          onBack: widget.onBack,
+        ),
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(14),
@@ -2464,53 +2368,41 @@ class _AddPartnerDetailScreenState extends State<AddPartnerDetailScreen> {
                             ],
                           ),
                         ),
-                        const SizedBox(height: 16),
-                        const Divider(height: 1, color: Color(0xFFF1F5F9)),
                         const SizedBox(height: 14),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: _InfoTile(
-                                icon: Icons.phone_outlined,
-                                label: 'Mobile Number',
-                                value: v.phone.isNotEmpty ? v.phone : 'N/A',
-                              ),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                              borderRadius: BorderRadius.circular(12),
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: _InfoTile(
-                                icon: Icons.person_outline,
-                                label: 'Contact Person',
-                                value: v.ownerName,
+                            child: Table(
+                              columnWidths: const {
+                                0: FixedColumnWidth(116),
+                                1: FlexColumnWidth(),
+                              },
+                              border: const TableBorder(
+                                horizontalInside: BorderSide(color: Color(0xFFE2E8F0), width: 1),
+                                verticalInside: BorderSide(color: Color(0xFFE2E8F0), width: 1),
                               ),
+                              children: [
+                                _buildDetailTableRow('Contact Person', v.ownerName),
+                                _buildDetailTableRow('Mobile Number', v.phone.isNotEmpty ? v.phone : 'N/A'),
+                                _buildDetailTableRow(
+                                  'GST No.',
+                                  (v.gstNumber != null && v.gstNumber!.isNotEmpty)
+                                      ? v.gstNumber!
+                                      : 'Not Provided',
+                                ),
+                                _buildDetailTableRow(
+                                  'Address',
+                                  [v.address, v.city, v.state]
+                                      .where((e) => e != null && e.trim().isNotEmpty)
+                                      .join(', '),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: _InfoTile(
-                                icon: Icons.location_on_outlined,
-                                label: 'Address',
-                                value: [v.address, v.city, v.state]
-                                    .where((e) => e != null && e.trim().isNotEmpty)
-                                    .join(', '),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: _InfoTile(
-                                icon: Icons.description_outlined,
-                                label: 'GST No.',
-                                value: (v.gstNumber != null && v.gstNumber!.isNotEmpty)
-                                    ? v.gstNumber!
-                                    : 'Not Provided',
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                       ],
                     ),
@@ -2551,39 +2443,32 @@ class _AddPartnerDetailScreenState extends State<AddPartnerDetailScreen> {
                         ),
                         Padding(
                           padding: const EdgeInsets.all(14),
-                          child: Column(
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                border: Border.all(color: const Color(0xFFE2E8F0)),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Table(
+                                columnWidths: const {
+                                  0: FixedColumnWidth(116),
+                                  1: FlexColumnWidth(),
+                                },
+                                border: const TableBorder(
+                                  horizontalInside: BorderSide(color: Color(0xFFE2E8F0), width: 1),
+                                  verticalInside: BorderSide(color: Color(0xFFE2E8F0), width: 1),
+                                ),
                                 children: [
-                                  const Text('Partner Type', style: TextStyle(color: Color(0xFF475569), fontSize: 13)),
-                                  DropdownButton<String>(
-                                    value: _partnerType,
-                                    isDense: true,
-                                    underline: const SizedBox.shrink(),
-                                    style: const TextStyle(
-                                      color: Color(0xFF6D28D9),
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 13,
-                                    ),
-                                    items: const [
-                                      DropdownMenuItem(value: 'Partner', child: Text('Partner')),
-                                      DropdownMenuItem(value: 'Dealer', child: Text('Dealer')),
-                                      DropdownMenuItem(value: 'Sub-Distributor', child: Text('Sub-Distributor')),
-                                    ],
-                                    onChanged: (val) {
-                                      if (val != null) setState(() => _partnerType = val);
-                                    },
+                                  _buildDetailTableRow('Visit Code', v.agentCode),
+                                  _buildDetailTableRow('City / District', v.city ?? v.district ?? 'Local Area'),
+                                  _buildDetailTableRow(
+                                    'State / Pincode',
+                                    [v.state, v.pincode].where((e) => e != null && e.isNotEmpty).join(' - ').ifEmpty('N/A'),
                                   ),
                                 ],
                               ),
-                              const Divider(height: 18, color: Color(0xFFF1F5F9)),
-                              _KVRow(label: 'Visit Code', value: v.agentCode),
-                              const Divider(height: 18, color: Color(0xFFF1F5F9)),
-                              _KVRow(label: 'City / District', value: v.city ?? v.district ?? 'Local Area'),
-                              const Divider(height: 18, color: Color(0xFFF1F5F9)),
-                              _KVRow(label: 'State / Pincode', value: [v.state, v.pincode].where((e) => e != null && e.isNotEmpty).join(' - ').ifEmpty('N/A')),
-                            ],
+                            ),
                           ),
                         ),
                       ],
@@ -2689,16 +2574,39 @@ class _AddPartnerDetailScreenState extends State<AddPartnerDetailScreen> {
     }
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
-        elevation: 0.5,
-        title: const Text(
-          'ADD PARTNER',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
-        ),
-      ),
       body: detailBody,
+    );
+  }
+
+  TableRow _buildDetailTableRow(String label, String value) {
+    return TableRow(
+      children: [
+        Container(
+          color: const Color(0xFFF8FAFC),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: Color(0xFF64748B),
+            ),
+          ),
+        ),
+        Container(
+          color: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Text(
+            value,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF0F172A),
+              height: 1.3,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -2737,45 +2645,25 @@ class PartnerAddedSuccessScreen extends StatelessWidget {
 
     final successBody = Column(
       children: [
-        if (onBack != null)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
-            ),
-            child: Row(
-              children: [
-                IconButton(
-                  onPressed: onBack,
-                  icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF334155), size: 18),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                ),
-                const SizedBox(width: 4),
-                const Expanded(
-                  child: Text(
-                    'ADD PARTNER',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Download Certificate',
-                  onPressed: () => _showCertificateDialog(context, partnerId, addedStr),
-                  icon: const Icon(Icons.download_rounded, color: Color(0xFF1D4ED8), size: 22),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                ),
-              ],
-            ),
+        RedyonSubHeader(
+          title: 'Partner Added',
+          icon: Icons.verified_rounded,
+          iconColor: const Color(0xFF16A34A),
+          iconBgColor: const Color(0xFFDCFCE7),
+          onBack: onBack,
+          trailing: IconButton(
+            tooltip: 'Download Certificate',
+            visualDensity: VisualDensity.compact,
+            onPressed: () => _showCertificateDialog(context, partnerId, addedStr),
+            icon: const Icon(Icons.download_rounded, color: Color(0xFF1D4ED8), size: 22),
           ),
+        ),
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
             child: Container(
               width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
@@ -2783,34 +2671,18 @@ class PartnerAddedSuccessScreen extends StatelessWidget {
               ),
               child: Column(
                 children: [
-                  TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0.0, end: 1.0),
-                    duration: const Duration(milliseconds: 650),
-                    curve: Curves.elasticOut,
-                    builder: (context, scale, child) {
-                      return Transform.scale(scale: scale, child: child);
-                    },
-                    child: Container(
-                      width: 54,
-                      height: 54,
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Color(0xFFDCFCE7),
-                      ),
-                      child: const Icon(
-                        Icons.check_circle_outline_rounded,
-                        color: Color(0xFF16A34A),
-                        size: 34,
-                      ),
-                    ),
+                  const AnimatedCheckmarkBadge(
+                    size: 58,
+                    showConfetti: true,
+                    showRipple: false,
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 2),
                   _StaggeredEntrance(
                     index: 1,
                     child: const Text(
                       'Congratulations!',
                       style: TextStyle(
-                        fontSize: 19,
+                        fontSize: 18,
                         fontWeight: FontWeight.w700,
                         color: Color(0xFF15803D),
                       ),
@@ -2819,81 +2691,106 @@ class PartnerAddedSuccessScreen extends StatelessWidget {
                   const SizedBox(height: 2),
                   const Text(
                     'Partner added successfully',
-                    style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+                    style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
 
-                  // Compact Shop Card
+                  // Compact Centered Shop Card
                   Container(
-                    padding: const EdgeInsets.all(11),
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
                     decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: const Color(0xFFE2E8F0)),
                     ),
-                    child: Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: isRedyon ? const Color(0xFFF0FDF4) : const Color(0xFFFFFBEB),
-                          ),
-                          child: Icon(
-                            Icons.storefront_outlined,
-                            size: 20,
-                            color: isRedyon ? const Color(0xFF16A34A) : const Color(0xFFD97706),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 26,
+                              height: 26,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: isRedyon ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7),
+                              ),
+                              child: Icon(
+                                Icons.storefront_outlined,
+                                size: 15,
+                                color: isRedyon ? const Color(0xFF16A34A) : const Color(0xFFD97706),
+                              ),
+                            ),
+                            const SizedBox(width: 7),
+                            Flexible(
+                              child: Text(
                                 partner.shopName,
+                                textAlign: TextAlign.center,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
+                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
                               ),
-                              Text(
-                                partner.ownerName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
+                        const SizedBox(height: 3),
+                        Text(
+                          partner.ownerName,
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+                        ),
+                        if ([partner.address, partner.city].any((e) => (e ?? '').trim().isNotEmpty)) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            [partner.address, partner.city]
+                                .where((e) => e != null && e.trim().isNotEmpty)
+                                .join(', '),
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11.5, color: Color(0xFF475569), height: 1.3),
+                          ),
+                        ],
                       ],
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
 
-                  const Text('Partner ID', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                  const Text('Partner ID', style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B))),
+                  const SizedBox(height: 2),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
+                      const SizedBox(width: 24),
                       Text(
                         partnerId,
+                        textAlign: TextAlign.center,
                         style: const TextStyle(
-                          fontSize: 22,
+                          fontSize: 17,
                           fontWeight: FontWeight.w700,
                           color: Color(0xFF16A34A),
-                          letterSpacing: 0.8,
+                          letterSpacing: 0.6,
                         ),
                       ),
-                      const SizedBox(width: 4),
-                      IconButton(
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                        icon: const Icon(Icons.copy_rounded, color: Color(0xFF475569), size: 18),
-                        onPressed: () {
+                      const SizedBox(width: 6),
+                      InkWell(
+                        onTap: () {
                           Clipboard.setData(ClipboardData(text: partnerId));
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(content: Text('Partner ID copied')),
                           );
                         },
+                        borderRadius: BorderRadius.circular(6),
+                        child: const Padding(
+                          padding: EdgeInsets.all(4),
+                          child: Icon(Icons.copy_rounded, color: Color(0xFF475569), size: 16),
+                        ),
                       ),
                     ],
                   ),
@@ -3025,22 +2922,6 @@ class PartnerAddedSuccessScreen extends StatelessWidget {
     }
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
-        elevation: 0.5,
-        title: const Text(
-          'ADD PARTNER',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Download Certificate',
-            onPressed: () => _showCertificateDialog(context, partnerId, addedStr),
-            icon: const Icon(Icons.download_rounded, color: Color(0xFF1D4ED8)),
-          ),
-        ],
-      ),
       body: successBody,
     );
   }
@@ -3067,6 +2948,7 @@ class _PartnerFeedbackScreenState extends State<_PartnerFeedbackScreen> {
   }
 
   Future<void> _loadFeedbacks() async {
+    if (mounted) setState(() => _loading = true);
     await context.read<DistributorProvider>().loadPartnerFeedbacks();
     if (!mounted) return;
     setState(() => _loading = false);
@@ -3115,88 +2997,84 @@ class _PartnerFeedbackScreenState extends State<_PartnerFeedbackScreen> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
-        elevation: 0.5,
-        title: const Text(
-          'FEEDBACK & REVIEW FROM FAMILY',
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
-        ),
-        actions: [
-          PopupMenuButton<String>(
-            icon: Icon(
-              Icons.filter_alt_outlined,
-              color: _statusFilter == 'all' ? const Color(0xFF334155) : const Color(0xFF0052CC),
-            ),
-            onSelected: (val) => setState(() => _statusFilter = val),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'all', child: Text('All Feedbacks')),
-              PopupMenuItem(value: 'New', child: Text('New')),
-              PopupMenuItem(value: 'In Progress', child: Text('In Progress')),
-              PopupMenuItem(value: 'Replied', child: Text('Replied')),
-              PopupMenuItem(value: 'Closed', child: Text('Closed')),
-            ],
-          ),
-        ],
-      ),
       body: Column(
         children: [
-          // Search + NEW FEEDBACK row
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-            child: Row(
+          RedyonSubHeader(
+            title: 'Review & Feedback',
+            icon: Icons.rate_review_outlined,
+            iconColor: const Color(0xFF7C3AED),
+            iconBgColor: const Color(0xFFF5F3FF),
+            onBack: widget.onBack,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(
-                  child: TextField(
-                    onChanged: (v) => setState(() => _search = v.trim()),
-                    decoration: InputDecoration(
-                      hintText: 'Search by Partner ID, Name or Subject...',
-                      hintStyle: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
-                      prefixIcon: const Icon(Icons.search_rounded, size: 20, color: Color(0xFF64748B)),
-                      filled: true,
-                      fillColor: const Color(0xFFF8FAFC),
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                      ),
-                    ),
+                PopupMenuButton<String>(
+                  padding: EdgeInsets.zero,
+                  icon: Icon(
+                    Icons.filter_alt_outlined,
+                    size: 21,
+                    color: _statusFilter == 'all' ? const Color(0xFF334155) : const Color(0xFF0052CC),
                   ),
+                  onSelected: (val) => setState(() => _statusFilter = val),
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'all', child: Text('All Feedbacks')),
+                    PopupMenuItem(value: 'New', child: Text('New')),
+                    PopupMenuItem(value: 'In Progress', child: Text('In Progress')),
+                    PopupMenuItem(value: 'Replied', child: Text('Replied')),
+                    PopupMenuItem(value: 'Closed', child: Text('Closed')),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                ElevatedButton.icon(
-                  onPressed: () {
+                const SizedBox(width: 4),
+                InkWell(
+                  onTap: () {
                     Navigator.of(context).push(
                       _slideRoute(const _NewPartnerFeedbackScreen()),
                     );
                   },
-                  icon: const Icon(Icons.add, size: 17),
-                  label: const Text(
-                    'NEW FEEDBACK',
-                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0052CC),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0052CC),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.add_rounded, color: Colors.white, size: 20),
                   ),
                 ),
               ],
+            ),
+          ),
+          // Full-Width Search Row
+          Container(
+            color: Colors.white,
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+            child: TextField(
+              onChanged: (v) => setState(() => _search = v.trim()),
+              decoration: InputDecoration(
+                hintText: 'Search by Partner ID, Name or Subject...',
+                hintStyle: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
+                prefixIcon: const Icon(Icons.search_rounded, size: 20, color: Color(0xFF64748B)),
+                filled: true,
+                fillColor: const Color(0xFFF8FAFC),
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                ),
+              ),
             ),
           ),
           const Divider(height: 1, color: Color(0xFFE2E8F0)),
 
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? const _BecomeFamilySkeletonList()
                 : filtered.isEmpty
                     ? Center(
                         child: Padding(
@@ -3212,7 +3090,7 @@ class _PartnerFeedbackScreenState extends State<_PartnerFeedbackScreen> {
                               ),
                               const SizedBox(height: 6),
                               const Text(
-                                'Tap "+ NEW FEEDBACK" to collect feedback & review from your partners.',
+                                'Tap "+" above to collect feedback & review from your partners.',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
                               ),
@@ -3223,6 +3101,7 @@ class _PartnerFeedbackScreenState extends State<_PartnerFeedbackScreen> {
                     : RefreshIndicator(
                         onRefresh: _loadFeedbacks,
                         child: ListView.separated(
+                          physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.all(14),
                           itemCount: filtered.length,
                           separatorBuilder: (_, _) => const SizedBox(height: 12),
@@ -3237,111 +3116,140 @@ class _PartnerFeedbackScreenState extends State<_PartnerFeedbackScreen> {
                                   color: Colors.white,
                                   borderRadius: BorderRadius.circular(14),
                                   border: Border.all(color: const Color(0xFFE2E8F0)),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: 0.02),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ],
                                 ),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Row(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment: CrossAxisAlignment.center,
                                       children: [
                                         Container(
-                                          width: 42,
-                                          height: 42,
-                                          decoration: const BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            color: Color(0xFFF0FDF4),
+                                          width: 50,
+                                          height: 50,
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFEFF6FF),
+                                            borderRadius: BorderRadius.circular(12),
                                           ),
-                                          child: const Icon(Icons.storefront_outlined, color: Color(0xFF16A34A)),
+                                          child: const Icon(Icons.storefront_rounded, color: Color(0xFF2E5AAC), size: 24),
                                         ),
                                         const SizedBox(width: 12),
                                         Expanded(
                                           child: Column(
                                             crossAxisAlignment: CrossAxisAlignment.start,
                                             children: [
+                                              Row(
+                                                children: [
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                                    decoration: BoxDecoration(
+                                                      color: const Color(0xFFEFF6FF),
+                                                      borderRadius: BorderRadius.circular(5),
+                                                    ),
+                                                    child: Text(
+                                                      f.partnerCode,
+                                                      style: const TextStyle(
+                                                        fontSize: 10.5,
+                                                        fontWeight: FontWeight.w700,
+                                                        color: Color(0xFF0052CC),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  const Spacer(),
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                                                    decoration: BoxDecoration(
+                                                      color: _statusBg(f.status),
+                                                      borderRadius: BorderRadius.circular(6),
+                                                    ),
+                                                    child: Text(
+                                                      f.status,
+                                                      style: TextStyle(
+                                                        fontSize: 10.5,
+                                                        fontWeight: FontWeight.w700,
+                                                        color: _statusFg(f.status),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                              const SizedBox(height: 4),
                                               Text(
                                                 f.shopName,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
                                                 style: const TextStyle(
-                                                  fontSize: 15,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: Color(0xFF0F172A),
+                                                  fontSize: 14.5,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: Color(0xFF1E293B),
                                                 ),
                                               ),
                                               Text(
-                                                f.partnerCode,
-                                                style: const TextStyle(
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: Color(0xFF16A34A),
-                                                ),
-                                              ),
-                                              Text(
-                                                f.ownerName,
-                                                style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                                                '${f.ownerName} • $dtStr',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
                                               ),
                                             ],
                                           ),
                                         ),
-                                        Column(
-                                          crossAxisAlignment: CrossAxisAlignment.end,
+                                      ],
+                                    ),
+                                    const SizedBox(height: 10),
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(10),
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                                          borderRadius: BorderRadius.circular(10),
+                                        ),
+                                        child: Table(
+                                          columnWidths: const {
+                                            0: FixedColumnWidth(76),
+                                            1: FlexColumnWidth(),
+                                          },
+                                          border: const TableBorder(
+                                            horizontalInside: BorderSide(color: Color(0xFFE2E8F0), width: 1),
+                                            verticalInside: BorderSide(color: Color(0xFFE2E8F0), width: 1),
+                                          ),
                                           children: [
-                                            Text(dtStr, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
-                                            const SizedBox(height: 6),
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                                              decoration: BoxDecoration(
-                                                color: _statusBg(f.status),
-                                                borderRadius: BorderRadius.circular(6),
-                                              ),
-                                              child: Text(
-                                                f.status,
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: _statusFg(f.status),
+                                            TableRow(
+                                              children: [
+                                                Container(
+                                                  color: const Color(0xFFF8FAFC),
+                                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                                  child: const Text('Subject', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: Color(0xFF64748B))),
                                                 ),
-                                              ),
+                                                Container(
+                                                  color: Colors.white,
+                                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                                  child: Text(f.subject, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF0F172A))),
+                                                ),
+                                              ],
+                                            ),
+                                            TableRow(
+                                              children: [
+                                                Container(
+                                                  color: const Color(0xFFF8FAFC),
+                                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                                  child: const Text('Review', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: Color(0xFF64748B))),
+                                                ),
+                                                Container(
+                                                  color: Colors.white,
+                                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                                  child: Text(f.review, style: const TextStyle(fontSize: 12, color: Color(0xFF334155), height: 1.3)),
+                                                ),
+                                              ],
                                             ),
                                           ],
                                         ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 12),
-                                    Row(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        const SizedBox(
-                                          width: 80,
-                                          child: Text('Subject:', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-                                        ),
-                                        Expanded(
-                                          child: Text(
-                                            f.subject,
-                                            style: const TextStyle(
-                                              fontSize: 12.5,
-                                              fontWeight: FontWeight.w600,
-                                              color: Color(0xFF0F172A),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Row(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        const SizedBox(
-                                          width: 80,
-                                          child: Text('Review:', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-                                        ),
-                                        Expanded(
-                                          child: Text(
-                                            f.review,
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(fontSize: 12.5, color: Color(0xFF334155)),
-                                          ),
-                                        ),
-                                      ],
+                                      ),
                                     ),
                                     if (f.attachmentName != null) ...[
                                       const SizedBox(height: 6),
@@ -3471,18 +3379,18 @@ class _NewPartnerFeedbackScreenState extends State<_NewPartnerFeedbackScreen> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
-        elevation: 0.5,
-        title: const Text(
-          'FEEDBACK & REVIEW FROM FAMILY',
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
-        ),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(14),
-        child: Column(
+      body: Column(
+        children: [
+          const RedyonSubHeader(
+            title: 'New Review & Feedback',
+            icon: Icons.rate_review_outlined,
+            iconColor: Color(0xFF7C3AED),
+            iconBgColor: Color(0xFFF5F3FF),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(14),
+              child: Column(
           children: [
             // Partner ID & Partner Name header card
             Container(
@@ -3716,6 +3624,9 @@ class _NewPartnerFeedbackScreenState extends State<_NewPartnerFeedbackScreen> {
             ),
           ],
         ),
+      ),
+    ),
+        ],
       ),
     );
   }

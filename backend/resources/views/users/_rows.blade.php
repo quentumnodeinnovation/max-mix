@@ -204,6 +204,28 @@
                             </button>
                         </form>
 
+                        @if ($user->role === 'distributor')
+                            <!-- Set Sales Target Action -->
+                            <button
+                                type="button"
+                                class="table-action-btn"
+                                style="color:#0284c7; border-color:#bae6fd; background:#f0f9ff;"
+                                data-open-target-modal
+                                data-action-url="{{ route('users.target', $user) }}"
+                                data-user-name="{{ $user->name }}"
+                                data-user-code="{{ $user->distributor_code ?: 'Distributor' }}"
+                                data-current-target="{{ (float) ($user->sales_target ?? 0) }}"
+                                title="Set Sales Target (Current: ₹{{ number_format((float) ($user->sales_target ?? 0), 0) }})"
+                                aria-label="Set Sales Target"
+                            >
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                                    <circle cx="12" cy="12" r="9"/>
+                                    <circle cx="12" cy="12" r="5"/>
+                                    <circle cx="12" cy="12" r="1.5" fill="currentColor"/>
+                                </svg>
+                            </button>
+                        @endif
+
                         <!-- Delete Action (Icon Only with Modal) -->
                         <form id="deleteForm_{{ $user->id }}" method="POST" action="{{ route('users.destroy', $user) }}" style="display:inline;">
                             @csrf

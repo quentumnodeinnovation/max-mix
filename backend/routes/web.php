@@ -7,6 +7,10 @@ use App\Http\Controllers\Web\AuthController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\InventoryController;
 use App\Http\Controllers\Web\PartnerController;
+use App\Http\Controllers\Web\ProductCategoryController;
+use App\Http\Controllers\Web\ProductFabricController;
+use App\Http\Controllers\Web\ProductFitController;
+use App\Http\Controllers\Web\ProductStyleController;
 use App\Http\Controllers\Web\ProfileController;
 use App\Http\Controllers\Web\SettingController;
 use App\Http\Controllers\Web\StatusMasterController;
@@ -43,6 +47,7 @@ Route::middleware('auth')->group(function () {
     Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
     Route::patch('/users/{user}/toggle', [UserController::class, 'toggleStatus'])->name('users.toggle');
     Route::patch('/users/{user}/verify', [UserController::class, 'toggleVerification'])->name('users.verify');
+    Route::patch('/users/{user}/target', [UserController::class, 'updateTarget'])->name('users.target');
     Route::post('/users/{user}/regenerate-credentials', [UserController::class, 'regenerateCredentials'])->name('users.regenerate');
     Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
 
@@ -127,4 +132,29 @@ Route::middleware('auth')->group(function () {
     Route::put('/master/statuses/{statusMaster}', [StatusMasterController::class, 'update'])->name('master.statuses.update');
     Route::patch('/master/statuses/{statusMaster}/toggle', [StatusMasterController::class, 'toggle'])->name('master.statuses.toggle');
     Route::delete('/master/statuses/{statusMaster}', [StatusMasterController::class, 'destroy'])->name('master.statuses.destroy');
+
+    // Product Master -> Category & Style
+    Route::get('/master/product-categories', [ProductCategoryController::class, 'index'])->name('master.categories.index');
+    Route::post('/master/product-categories', [ProductCategoryController::class, 'store'])->name('master.categories.store');
+    Route::put('/master/product-categories/{category}', [ProductCategoryController::class, 'update'])->name('master.categories.update');
+    Route::patch('/master/product-categories/{category}/toggle', [ProductCategoryController::class, 'toggle'])->name('master.categories.toggle');
+    Route::delete('/master/product-categories/{category}', [ProductCategoryController::class, 'destroy'])->name('master.categories.destroy');
+
+    Route::get('/master/product-styles', [ProductStyleController::class, 'index'])->name('master.styles.index');
+    Route::post('/master/product-styles', [ProductStyleController::class, 'store'])->name('master.styles.store');
+    Route::put('/master/product-styles/{style}', [ProductStyleController::class, 'update'])->name('master.styles.update');
+    Route::patch('/master/product-styles/{style}/toggle', [ProductStyleController::class, 'toggle'])->name('master.styles.toggle');
+    Route::delete('/master/product-styles/{style}', [ProductStyleController::class, 'destroy'])->name('master.styles.destroy');
+
+    Route::get('/master/product-fabrics', [ProductFabricController::class, 'index'])->name('master.fabrics.index');
+    Route::post('/master/product-fabrics', [ProductFabricController::class, 'store'])->name('master.fabrics.store');
+    Route::put('/master/product-fabrics/{fabric}', [ProductFabricController::class, 'update'])->name('master.fabrics.update');
+    Route::patch('/master/product-fabrics/{fabric}/toggle', [ProductFabricController::class, 'toggle'])->name('master.fabrics.toggle');
+    Route::delete('/master/product-fabrics/{fabric}', [ProductFabricController::class, 'destroy'])->name('master.fabrics.destroy');
+
+    Route::get('/master/product-fits', [ProductFitController::class, 'index'])->name('master.fits.index');
+    Route::post('/master/product-fits', [ProductFitController::class, 'store'])->name('master.fits.store');
+    Route::put('/master/product-fits/{fit}', [ProductFitController::class, 'update'])->name('master.fits.update');
+    Route::patch('/master/product-fits/{fit}/toggle', [ProductFitController::class, 'toggle'])->name('master.fits.toggle');
+    Route::delete('/master/product-fits/{fit}', [ProductFitController::class, 'destroy'])->name('master.fits.destroy');
 });

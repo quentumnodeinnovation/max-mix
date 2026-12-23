@@ -31,7 +31,7 @@
                     <input type="date" name="to_date" value="{{ $toDate ?? '' }}" title="To Date" class="form-control" style="height:34px;font-size:12px;width:132px;">
                     <select name="status" class="filter-select" style="height:34px;font-size:12.5px;">
                         <option value="all" {{ $status === 'all' ? 'selected' : '' }}>All Statuses</option>
-                        @foreach (['pending', 'approved', 'dispatched', 'delivered', 'cancelled', 'hold', 'delayed'] as $st)
+                        @foreach (['pending', 'approved', 'packing', 'dispatched', 'delivered', 'hold', 'cancelled'] as $st)
                             <option value="{{ $st }}" {{ $status === $st ? 'selected' : '' }}>{{ ucfirst($st) }}</option>
                         @endforeach
                     </select>
@@ -136,11 +136,13 @@
                 <div style="grid-column:1 / -1;">
                     <label style="font-size:12px;font-weight:700;color:#334155;display:block;margin-bottom:4px;">Shipping Status *</label>
                     <select name="status" id="shipStatusSelect" class="form-control" style="width:100%;" onchange="toggleShipRemark()">
-                        <option value="approved">Approved (Ready to Ship)</option>
-                        <option value="dispatched">Dispatched (In Transit)</option>
+                        <option value="pending">Pending</option>
+                        <option value="approved">Approved</option>
+                        <option value="packing">Packing</option>
+                        <option value="dispatched">Dispatched</option>
                         <option value="delivered">Delivered (Credit Stock)</option>
                         <option value="hold">Hold</option>
-                        <option value="delayed">Delayed</option>
+                        <option value="cancelled">Cancelled</option>
                     </select>
                 </div>
                 <div>
@@ -257,7 +259,7 @@ function toggleShipRemark() {
     const wrap = document.getElementById('shipRemarkWrap');
     const input = document.getElementById('shipRemarkInput');
     if (!sel || !wrap || !input) return;
-    const needs = ['hold', 'delayed'].includes(sel.value);
+    const needs = ['hold', 'cancelled', 'delayed'].includes(sel.value);
     wrap.style.display = needs ? 'block' : 'none';
     if (needs) input.setAttribute('required', 'required');
     else input.removeAttribute('required');
@@ -328,8 +330,22 @@ function openViewPurchaseModal(btn) {
     document.getElementById('viewModalAddress').textContent = data.shipping_address || '—';
 
     const notesWrap = document.getElementById('viewModalNotesWrap');
-    if (data.notes) {
-        document.getElementById('viewModalNotes').textContent = data.notes;
+    const rawNotes = String(data.notes || '');
+    const comboBreakdownLines = [];
+    let cleanUserNote = rawNotes;
+    if (rawNotes.includes('[Combo & Size Breakdown]')) {
+        const parts = rawNotes.split('[Combo & Size Breakdown]');
+        cleanUserNote = (parts[0] || '').trim();
+        const bdLines = (parts[1] || '').split(/\r?\n/);
+        bdLines.forEach((l) => {
+            const t = l.trim();
+            if (t.startsWith('•')) {
+                comboBreakdownLines.push(t.replace(/^•\s*/, '').trim());
+            }
+        });
+    }
+    if (cleanUserNote) {
+        document.getElementById('viewModalNotes').textContent = cleanUserNote;
         notesWrap.style.display = 'block';
     } else {
         notesWrap.style.display = 'none';
@@ -374,6 +390,49 @@ function openViewPurchaseModal(btn) {
                 skuDiv.style.color = '#64748B';
                 skuDiv.textContent = it.sku;
                 textWrap.appendChild(skuDiv);
+            }
+            const itemNameLower = String(it.name || '').trim().toLowerCase();
+            const matchedBreakdowns = comboBreakdownLines.filter((line) =>
+                itemNameLower && line.toLowerCase().startsWith(itemNameLower + ' |')
+            );
+            if (matchedBreakdowns.length > 0) {
+                const bdWrap = document.createElement('div');
+                bdWrap.style.cssText = 'margin-top:5px;display:flex;flex-direction:column;gap:4px;';
+                matchedBreakdowns.forEach((bd) => {
+                    const segs = bd.split('|').map((s) => s.trim()).filter(Boolean);
+                    const detailSegs = segs.length > 1 ? segs.slice(1) : segs;
+                    const comboSeg = detailSegs[0] || '';
+                    const totalSeg = detailSegs.length > 1 ? detailSegs[detailSegs.length - 1] : '';
+                    const sizeSeg = detailSegs.length > 2 ? detailSegs.slice(1, detailSegs.length - 1).join(' • ') : '';
+
+                    const card = document.createElement('div');
+                    card.style.cssText = 'font-size:11px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:7px;padding:5px 8px;';
+
+                    const topRow = document.createElement('div');
+                    topRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;';
+
+                    const comboBadge = document.createElement('span');
+                    comboBadge.style.cssText = 'font-weight:700;color:#059669;background:#ECFDF5;padding:1px 6px;border-radius:999px;';
+                    comboBadge.textContent = comboSeg;
+                    topRow.appendChild(comboBadge);
+
+                    if (totalSeg) {
+                        const totSpan = document.createElement('span');
+                        totSpan.style.cssText = 'font-weight:800;color:#1D4ED8;';
+                        totSpan.textContent = totalSeg;
+                        topRow.appendChild(totSpan);
+                    }
+                    card.appendChild(topRow);
+
+                    if (sizeSeg) {
+                        const sizeDiv = document.createElement('div');
+                        sizeDiv.style.cssText = 'margin-top:3px;font-weight:600;color:#334155;';
+                        sizeDiv.textContent = sizeSeg;
+                        card.appendChild(sizeDiv);
+                    }
+                    bdWrap.appendChild(card);
+                });
+                textWrap.appendChild(bdWrap);
             }
 
             rowWrap.appendChild(thumb);

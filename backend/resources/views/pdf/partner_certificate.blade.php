@@ -4,7 +4,10 @@
     <meta charset="UTF-8">
     <title>Partner Certificate - {{ $partnerCode }}</title>
     <style>
-        @page { margin: 22px; }
+        @page { margin: 18px; }
+        * {
+            box-sizing: border-box;
+        }
         body {
             font-family: DejaVu Sans, sans-serif;
             margin: 0;
@@ -13,103 +16,107 @@
             background: #FFFFFF;
         }
         .outer-border {
-            border: 6px solid #1E3A8A;
-            padding: 10px;
-            height: 685px;
-            box-sizing: border-box;
+            border: 5px solid #1E3A8A;
+            padding: 8px;
+            page-break-inside: avoid;
         }
         .inner-border {
-            border: 2px solid #93C5FD;
-            padding: 28px 40px;
-            height: 100%;
-            box-sizing: border-box;
+            border: 2px solid #D4AF37;
+            padding: 24px 36px 20px 36px;
             text-align: center;
+            background: #FFFFFF;
         }
         .brand {
-            font-size: 28px;
+            font-size: 26px;
             font-weight: bold;
             letter-spacing: 5px;
             color: #1E3A8A;
             text-transform: lowercase;
-            margin-bottom: 4px;
+            margin-bottom: 3px;
         }
         .brand-sub {
-            font-size: 11px;
+            font-size: 10px;
             letter-spacing: 2.5px;
             color: #64748B;
             text-transform: uppercase;
-            margin-bottom: 24px;
+            margin-bottom: 14px;
+        }
+        .divider-gold {
+            width: 90px;
+            height: 2px;
+            background: #D4AF37;
+            margin: 0 auto 16px auto;
         }
         .title {
-            font-size: 32px;
+            font-size: 28px;
             font-weight: bold;
             color: #0F172A;
             letter-spacing: 2px;
             text-transform: uppercase;
-            margin: 0 0 8px 0;
+            margin: 0 0 6px 0;
         }
         .subtitle {
-            font-size: 13px;
+            font-size: 12.5px;
             color: #475569;
-            margin-bottom: 24px;
+            margin-bottom: 14px;
         }
         .shop-name {
-            font-size: 26px;
+            font-size: 24px;
             font-weight: bold;
             color: #1E3A8A;
-            margin: 8px 0 4px 0;
+            margin: 4px 0 4px 0;
         }
         .owner-name {
-            font-size: 15px;
+            font-size: 13.5px;
             color: #334155;
-            margin-bottom: 18px;
+            margin-bottom: 14px;
         }
         .statement {
-            font-size: 13px;
-            line-height: 1.6;
+            font-size: 12px;
+            line-height: 1.55;
             color: #334155;
-            max-width: 680px;
-            margin: 0 auto 24px auto;
+            max-width: 660px;
+            margin: 0 auto 18px auto;
         }
         .badge {
             display: inline-block;
             background: #EFF6FF;
             border: 1.5px solid #2563EB;
             color: #1E3A8A;
-            font-size: 16px;
+            font-size: 14px;
             font-weight: bold;
-            padding: 10px 26px;
+            padding: 8px 22px;
             border-radius: 8px;
             letter-spacing: 1px;
-            margin-bottom: 26px;
+            margin-bottom: 18px;
         }
         .meta-table {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 12px;
+            margin-top: 6px;
         }
         .meta-table td {
             width: 33.33%;
             text-align: center;
-            padding: 10px 8px;
+            padding: 10px 8px 6px 8px;
             border-top: 1px solid #E2E8F0;
             vertical-align: top;
         }
         .meta-label {
-            font-size: 10px;
+            font-size: 9.5px;
             color: #64748B;
             text-transform: uppercase;
             letter-spacing: 1px;
             margin-bottom: 4px;
         }
         .meta-value {
-            font-size: 12.5px;
+            font-size: 12px;
             font-weight: bold;
             color: #0F172A;
         }
         .footer-note {
-            margin-top: 22px;
-            font-size: 10px;
+            margin-top: 14px;
+            font-size: 9.5px;
             color: #94A3B8;
         }
     </style>
@@ -119,6 +126,7 @@
         <div class="inner-border">
             <div class="brand">redyon</div>
             <div class="brand-sub">Official Partner Network</div>
+            <div class="divider-gold"></div>
 
             <h1 class="title">Certificate of Partnership</h1>
             <div class="subtitle">This certificate is proudly presented to</div>

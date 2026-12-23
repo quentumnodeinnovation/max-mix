@@ -17,8 +17,10 @@ class ClothingItem extends Model
         'fit',
         'size',
         'size_ratios',
+        'size_ratio_details',
         'color',
         'colors',
+        'color_variants',
         'color_mode',
         'min_colors',
         'wholesale_price',
@@ -34,6 +36,7 @@ class ClothingItem extends Model
         'gallery_images',
         'insta_link',
         'is_active',
+        'show_on_home',
     ];
 
     protected $casts = [
@@ -45,12 +48,15 @@ class ClothingItem extends Model
         'min_qty' => 'integer',
         'min_colors' => 'integer',
         'size_ratios' => 'array',
+        'size_ratio_details' => 'array',
         'colors' => 'array',
+        'color_variants' => 'array',
         'gallery_images' => 'array',
         'is_active' => 'boolean',
+        'show_on_home' => 'boolean',
     ];
 
-    protected $appends = ['image_url', 'gallery_urls'];
+    protected $appends = ['image_url', 'gallery_urls', 'color_variant_items'];
 
     public function getImageUrlAttribute(): ?string
     {
@@ -78,6 +84,36 @@ class ClothingItem extends Model
 
             return asset('storage/' . ltrim($path, '/'));
         }, $paths)));
+    }
+
+    public function getColorVariantItemsAttribute(): array
+    {
+        $raw = is_array($this->color_variants) ? $this->color_variants : [];
+
+        return array_values(array_filter(array_map(function ($entry) {
+            if (! is_array($entry)) {
+                return null;
+            }
+            $name = trim((string) ($entry['name'] ?? ''));
+            if ($name === '') {
+                return null;
+            }
+            $path = trim((string) ($entry['image_path'] ?? ''));
+            $imageUrl = null;
+            if ($path !== '') {
+                $imageUrl = (str_starts_with($path, 'http://') || str_starts_with($path, 'https://'))
+                    ? $path
+                    : asset('storage/' . ltrim($path, '/'));
+            }
+
+            return [
+                'name' => $name,
+                'code' => trim((string) ($entry['code'] ?? '')),
+                'group' => trim((string) ($entry['group'] ?? '')),
+                'image_path' => $path,
+                'image_url' => $imageUrl,
+            ];
+        }, $raw)));
     }
 
     public function distributorStocks(): HasMany

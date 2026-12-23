@@ -411,6 +411,67 @@ class AgentModel {
   }
 }
 
+class SizeRatioConfig {
+  final String size;
+  final int piecesPerSet;
+  final int minQty;
+  final int availableSets;
+
+  const SizeRatioConfig({
+    required this.size,
+    required this.piecesPerSet,
+    required this.minQty,
+    required this.availableSets,
+  });
+
+  factory SizeRatioConfig.fromJson(Map<String, dynamic> json) {
+    return SizeRatioConfig(
+      size: (json['size'] ?? '').toString().trim(),
+      piecesPerSet: ((json['pieces_per_set'] as num?)?.toInt() ?? 1).clamp(1, 9999),
+      minQty: ((json['min_qty'] as num?)?.toInt() ?? 1).clamp(1, 9999),
+      availableSets: ((json['available_sets'] as num?)?.toInt() ?? 0).clamp(0, 999999),
+    );
+  }
+}
+
+class ColorVariantModel {
+  final String name;
+  final String code;
+  final String group;
+  final String? imageUrl;
+
+  const ColorVariantModel({
+    required this.name,
+    this.code = '',
+    this.group = '',
+    this.imageUrl,
+  });
+
+  int? get swatchColorValue {
+    return _parseHex(code) ?? _parseHex(name);
+  }
+
+  bool get isHexOnlyName => _parseHex(name) != null;
+
+  static int? _parseHex(String raw) {
+    final c = raw.trim();
+    if (c.startsWith('#') && c.length == 7) {
+      final parsed = int.tryParse(c.substring(1), radix: 16);
+      if (parsed != null) return 0xFF000000 | parsed;
+    }
+    return null;
+  }
+
+  factory ColorVariantModel.fromJson(Map<String, dynamic> json) {
+    return ColorVariantModel(
+      name: (json['name'] ?? '').toString().trim(),
+      code: (json['code'] ?? '').toString().trim(),
+      group: (json['group'] ?? '').toString().trim(),
+      imageUrl: json['image_url']?.toString(),
+    );
+  }
+}
+
 class ClothingItemModel {
   final int id;
   final String sku;
@@ -422,19 +483,23 @@ class ClothingItemModel {
   final String size;
   final String? color;
   final List<String> colors;
+  final List<ColorVariantModel> colorVariants;
   final String colorMode;
   final int minColors;
   final String stockType;
   final int? forwardDeliveryDays;
   final String? forwardStatus;
   final int minQty;
+  final int piecesPerSet;
   final double wholesalePrice;
   final double mrp;
   final String? imageUrl;
   final List<String> galleryUrls;
   final String? instaLink;
   final List<String> sizeRatios;
+  final List<SizeRatioConfig> sizeRatioDetails;
   final String? description;
+  final bool showOnHome;
 
   bool get isForwardItem => stockType == 'forward';
 
@@ -463,20 +528,39 @@ class ClothingItemModel {
     required this.size,
     this.color,
     this.colors = const [],
+    this.colorVariants = const [],
     this.colorMode = 'optional',
     this.minColors = 1,
     this.stockType = 'ready',
     this.forwardDeliveryDays,
     this.forwardStatus,
     this.minQty = 1,
+    this.piecesPerSet = 1,
     required this.wholesalePrice,
     required this.mrp,
     this.imageUrl,
     this.galleryUrls = const [],
     this.instaLink,
     this.sizeRatios = const [],
+    this.sizeRatioDetails = const [],
     this.description,
+    this.showOnHome = false,
   });
+
+  SizeRatioConfig configForRatio(String ratio) {
+    final key = ratio.trim().toLowerCase();
+    for (final d in sizeRatioDetails) {
+      if (d.size.trim().toLowerCase() == key) {
+        return d;
+      }
+    }
+    return SizeRatioConfig(
+      size: ratio,
+      piecesPerSet: piecesPerSet > 0 ? piecesPerSet : 1,
+      minQty: minQty > 0 ? minQty : 1,
+      availableSets: 0,
+    );
+  }
 
   factory ClothingItemModel.fromJson(Map<String, dynamic> json) {
     final rawGallery = json['gallery_urls'];
@@ -507,12 +591,20 @@ class ClothingItemModel {
       size: json['size'] ?? 'Free',
       color: json['color']?.toString(),
       colors: parsedColors,
+      colorVariants: (json['color_variant_items'] is List)
+          ? (json['color_variant_items'] as List)
+              .whereType<Map>()
+              .map((e) => ColorVariantModel.fromJson(Map<String, dynamic>.from(e)))
+              .where((v) => v.name.isNotEmpty)
+              .toList()
+          : const [],
       colorMode: (json['color_mode'] ?? 'optional').toString(),
       minColors: ((json['min_colors'] as num?)?.toInt() ?? 1).clamp(1, 99),
       stockType: (json['stock_type'] ?? 'ready').toString(),
       forwardDeliveryDays: (json['forward_delivery_days'] as num?)?.toInt(),
       forwardStatus: json['forward_status']?.toString(),
       minQty: ((json['min_qty'] as num?)?.toInt() ?? 1).clamp(1, 9999),
+      piecesPerSet: ((json['pieces_per_set'] as num?)?.toInt() ?? (json['min_qty'] as num?)?.toInt() ?? 1).clamp(1, 9999),
       wholesalePrice: (json['wholesale_price'] as num?)?.toDouble() ?? 0.0,
       mrp: (json['mrp'] as num?)?.toDouble() ?? 0.0,
       imageUrl: json['image_url']?.toString(),
@@ -521,7 +613,15 @@ class ClothingItemModel {
       sizeRatios: (json['size_ratios'] is List)
           ? (json['size_ratios'] as List).map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList()
           : const [],
+      sizeRatioDetails: (json['size_ratio_details'] is List)
+          ? (json['size_ratio_details'] as List)
+              .whereType<Map>()
+              .map((e) => SizeRatioConfig.fromJson(Map<String, dynamic>.from(e)))
+              .where((d) => d.size.isNotEmpty)
+              .toList()
+          : const [],
       description: json['description']?.toString(),
+      showOnHome: json['show_on_home'] == true || json['show_on_home'] == 1,
     );
   }
 }
@@ -529,18 +629,25 @@ class ClothingItemModel {
 class DistributorStockModel {
   final int clothingItemId;
   final int quantity;
+  final List<Map<String, dynamic>> stockBreakdown;
   final ClothingItemModel item;
 
   DistributorStockModel({
     required this.clothingItemId,
     required this.quantity,
+    this.stockBreakdown = const [],
     required this.item,
   });
 
   factory DistributorStockModel.fromJson(Map<String, dynamic> json) {
+    final rawBd = json['stock_breakdown'];
+    final parsedBd = rawBd is List
+        ? rawBd.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+        : <Map<String, dynamic>>[];
     return DistributorStockModel(
       clothingItemId: json['clothing_item_id'] ?? 0,
       quantity: (json['quantity'] as num?)?.toInt() ?? 0,
+      stockBreakdown: parsedBd,
       item: ClothingItemModel.fromJson(json['clothing_item'] as Map<String, dynamic>),
     );
   }
@@ -690,6 +797,8 @@ class FieldSummaryModel {
   final double ordersTotalValue;
   final double ordersPaidValue;
   final double ordersPendingValue;
+  final double salesTarget;
+  final double salesAchieved;
   final List<OrderSummaryModel> recentOrders;
   final TrackingSessionModel? activeSession;
 
@@ -711,6 +820,8 @@ class FieldSummaryModel {
     this.ordersTotalValue = 0.0,
     this.ordersPaidValue = 0.0,
     this.ordersPendingValue = 0.0,
+    this.salesTarget = 0.0,
+    this.salesAchieved = 0.0,
     this.recentOrders = const [],
     this.activeSession,
   });
@@ -738,6 +849,10 @@ class FieldSummaryModel {
       ordersTotalValue: (json['orders_total_value'] as num?)?.toDouble() ?? 0.0,
       ordersPaidValue: (json['orders_paid_value'] as num?)?.toDouble() ?? 0.0,
       ordersPendingValue: (json['orders_pending_value'] as num?)?.toDouble() ?? 0.0,
+      salesTarget: (json['sales_target'] as num?)?.toDouble() ?? 0.0,
+      salesAchieved: (json['sales_achieved'] as num?)?.toDouble() ??
+          (json['orders_total_value'] as num?)?.toDouble() ??
+          0.0,
       recentOrders: orders,
       activeSession: json['active_session'] != null
           ? TrackingSessionModel.fromJson(json['active_session'] as Map<String, dynamic>)

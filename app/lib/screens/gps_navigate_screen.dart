@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import '../providers/distributor_provider.dart';
 import '../services/distributor_api_service.dart';
+import '../widgets/redyon_sub_header.dart';
 import '../widgets/status_animations.dart';
 import 'field_tracking_map_screen.dart';
 import 'retailer_visit_wizard_screen.dart';
@@ -90,6 +91,7 @@ class _GpsNavigateScreenState extends State<GpsNavigateScreen> {
         _gpsIssueStatus = null;
         _selectedPosition = provider.currentPosition;
       });
+      _zoomToMyLocation();
       _evaluateLocation(_selectedPosition);
       if (!Platform.environment.containsKey('FLUTTER_TEST')) {
         _startLiveGpsStream();
@@ -465,92 +467,11 @@ class _GpsNavigateScreenState extends State<GpsNavigateScreen> {
           children: [
             Column(
               children: [
-            if (!_isMapFullscreen) ...[
-              // Same REDYON Header across the entire app (redyon + Headphone + User icon)
-              Container(
-                width: double.infinity,
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  border: Border(bottom: BorderSide(color: Color(0xFFF1F5F9), width: 1)),
-                ),
-                child: SafeArea(
-                  bottom: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            'redyon',
-                            style: TextStyle(
-                              color: Color(0xFF1E293B),
-                              fontSize: 21,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 1.4,
-                              height: 1.05,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF8FAFC),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
-                          ),
-                          child: const Icon(Icons.headset_mic_outlined, color: Color(0xFF334155), size: 19),
-                        ),
-                        const SizedBox(width: 10),
-                        Container(
-                          width: 34,
-                          height: 34,
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Color(0xFF334155),
-                          ),
-                          child: const Icon(Icons.person_rounded, color: Colors.white, size: 20),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+            if (!_isMapFullscreen)
+              const RedyonSubHeader(
+                title: 'GPS Navigate',
+                icon: Icons.my_location_rounded,
               ),
-              // Flush GPS NAVIGATE Toolbar with Back Icon
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(10, 4, 16, 8),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
-                ),
-                child: Row(
-                  children: [
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF334155), size: 18),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                    ),
-                    const SizedBox(width: 4),
-                    const Expanded(
-                      child: Text(
-                        'GPS NAVIGATE',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.5,
-                          color: Color(0xFF1E293B),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
             Expanded(
               child: SafeArea(
                 top: _isMapFullscreen,
@@ -564,7 +485,7 @@ class _GpsNavigateScreenState extends State<GpsNavigateScreen> {
                 flex: _isMapFullscreen ? 1 : 46,
                 child: Container(
                   margin: EdgeInsets.zero,
-                  color: Colors.white,
+                  color: const Color(0xFFF1F5F9),
                   child: Stack(
                     children: [
                       FlutterMap(
@@ -775,11 +696,13 @@ class _GpsNavigateScreenState extends State<GpsNavigateScreen> {
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
-                                  _checkingDistance
-                                      ? 'Fetching live location...'
-                                      : (_clientAddress ??
-                                          _checkResult?.currentLocationName ??
-                                          '${_selectedPosition.latitude.toStringAsFixed(4)}, ${_selectedPosition.longitude.toStringAsFixed(4)}'),
+                                  _isFetchingGps
+                                      ? 'Locating your position...'
+                                      : (_checkingDistance
+                                          ? 'Verifying visit radius...'
+                                          : (_clientAddress ??
+                                              _checkResult?.currentLocationName ??
+                                              '${_selectedPosition.latitude.toStringAsFixed(4)}, ${_selectedPosition.longitude.toStringAsFixed(4)}')),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
@@ -977,34 +900,6 @@ class _GpsNavigateScreenState extends State<GpsNavigateScreen> {
                         ),
                       ],
 
-                      // Checking spinner badge
-                      if (_checkingDistance)
-                        Positioned(
-                          bottom: 10,
-                          left: 60,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF0F172A).withValues(alpha: 0.85),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                SizedBox(
-                                  width: 12,
-                                  height: 12,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                                ),
-                                SizedBox(width: 8),
-                                Text(
-                                  'Verifying live radius...',
-                                  style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
                     ],
                   ),
                 ),
@@ -1041,42 +936,8 @@ class _GpsNavigateScreenState extends State<GpsNavigateScreen> {
                         ),
                       ),
                       Expanded(
-                        child: _checkingDistance
-                            ? const Center(
-                                child: Padding(
-                                  padding: EdgeInsets.all(24),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      SizedBox(
-                                        width: 34,
-                                        height: 34,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 3,
-                                          color: Color(0xFF2563EB),
-                                        ),
-                                      ),
-                                      SizedBox(height: 14),
-                                      Text(
-                                        'Fetching live location...',
-                                        style: TextStyle(
-                                          fontSize: 14.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: Color(0xFF1E293B),
-                                        ),
-                                      ),
-                                      SizedBox(height: 4),
-                                      Text(
-                                        'Checking 500m radius & territory access',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: Color(0xFF64748B),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              )
+                        child: (_isFetchingGps || _checkingDistance)
+                            ? const _GpsBottomSheetSkeleton()
                             : SingleChildScrollView(
                                 physics: const BouncingScrollPhysics(),
                                 padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
@@ -1354,7 +1215,7 @@ class _GpsNavigateScreenState extends State<GpsNavigateScreen> {
     ),
           ],
         ),
-            if (_isFetchingGps || _gpsIssueStatus != null) _buildGpsGateOverlay(),
+            if (!_isFetchingGps && _gpsIssueStatus != null) _buildGpsGateOverlay(),
           ],
         ),
       ),
@@ -1772,6 +1633,169 @@ class _PulsingRadarMarkerState extends State<_PulsingRadarMarker> with SingleTic
           ),
         );
       },
+    );
+  }
+}
+
+class _GpsBottomSheetSkeleton extends StatefulWidget {
+  const _GpsBottomSheetSkeleton();
+
+  @override
+  State<_GpsBottomSheetSkeleton> createState() => _GpsBottomSheetSkeletonState();
+}
+
+class _GpsBottomSheetSkeletonState extends State<_GpsBottomSheetSkeleton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1150),
+    );
+    if (!Platform.environment.containsKey('FLUTTER_TEST')) {
+      _controller.repeat();
+    } else {
+      _controller.value = 0.5;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Widget _shimmerBox({double? width, required double height, double radius = 10}) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final slide = (_controller.value * 2) - 1;
+        return Container(
+          width: width,
+          height: height,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(radius),
+            gradient: LinearGradient(
+              begin: Alignment(-1.0 + slide, -0.2),
+              end: Alignment(1.0 + slide, 0.2),
+              colors: const [
+                Color(0xFFE2E8F0),
+                Color(0xFFF1F5F9),
+                Color(0xFFE2E8F0),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
+      child: Column(
+        children: [
+          // Status Card Skeleton
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: Column(
+              children: [
+                _shimmerBox(width: 48, height: 48, radius: 999),
+                const SizedBox(height: 10),
+                _shimmerBox(width: 170, height: 16, radius: 6),
+                const SizedBox(height: 6),
+                _shimmerBox(width: 220, height: 11, radius: 5),
+                const SizedBox(height: 4),
+                _shimmerBox(width: 150, height: 11, radius: 5),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          // 3-Column Radius Info Skeleton
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    children: [
+                      _shimmerBox(width: 52, height: 10, radius: 4),
+                      const SizedBox(height: 6),
+                      _shimmerBox(width: 42, height: 15, radius: 5),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    children: [
+                      _shimmerBox(width: 52, height: 10, radius: 4),
+                      const SizedBox(height: 6),
+                      _shimmerBox(width: 42, height: 15, radius: 5),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    children: [
+                      _shimmerBox(width: 52, height: 10, radius: 4),
+                      const SizedBox(height: 6),
+                      _shimmerBox(width: 42, height: 15, radius: 5),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          // Location Row & CTA Skeleton
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: Row(
+              children: [
+                _shimmerBox(width: 36, height: 36, radius: 10),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _shimmerBox(width: 120, height: 12, radius: 5),
+                      const SizedBox(height: 6),
+                      _shimmerBox(height: 11, radius: 5),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          _shimmerBox(height: 48, radius: 14),
+        ],
+      ),
     );
   }
 }

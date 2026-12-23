@@ -1,7 +1,6 @@
-import 'dart:io';
-import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
@@ -9,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../models/distributor_models.dart';
 import '../providers/distributor_provider.dart';
 import '../services/distributor_api_service.dart';
+import '../widgets/redyon_sub_header.dart';
 import '../widgets/status_animations.dart';
 import 'market_visit_hub_screen.dart';
 
@@ -191,9 +191,23 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
       }
       setState(() => _currentStep = 2);
     } else if (_currentStep == 2) {
-      if (_phoneController.text.trim().length < 10) {
+      final rawPhone = _phoneController.text.trim();
+      final digits = rawPhone.replaceAll(RegExp(r'\D'), '');
+      if (digits.length < 10) {
         setState(() => _fieldErrors['phone'] = 'Enter a valid 10-digit Primary Phone Number');
         _showToast('Please enter a valid 10-digit Primary Phone Number', isError: true);
+        return;
+      }
+      final last10 = digits.length >= 10 ? digits.substring(digits.length - 10) : digits;
+      final existingAgents = context.read<DistributorProvider>().agents;
+      final alreadyVisited = existingAgents.any((a) {
+        final aDigits = a.phone.replaceAll(RegExp(r'\D'), '');
+        final aLast10 = aDigits.length >= 10 ? aDigits.substring(aDigits.length - 10) : aDigits;
+        return aLast10.isNotEmpty && aLast10 == last10;
+      });
+      if (alreadyVisited) {
+        setState(() => _fieldErrors['phone'] = 'Already visit in this number is done.');
+        _showToast('Already visit in this number is done.', isError: true);
         return;
       }
       final email = _emailController.text.trim();
@@ -209,9 +223,18 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
       }
       setState(() => _currentStep = 3);
     } else if (_currentStep == 3) {
-      if (_hasGst && _gstController.text.trim().isEmpty) {
-        setState(() => _fieldErrors['gst'] = 'Enter valid GST Number or switch off GST');
-        _showToast('Please enter valid GST Number or switch off GST', isError: true);
+      final gst = _gstController.text.trim().toUpperCase();
+      final gstRegex = RegExp(r'^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$');
+      if (_hasGst && !gstRegex.hasMatch(gst)) {
+        setState(() => _fieldErrors['gst'] = 'Enter valid 15-char GSTIN (e.g. 22AAAAA0000A1Z5)');
+        _showToast('Please enter a valid 15-character GST number', isError: true);
+        return;
+      }
+      final pan = _panController.text.trim().toUpperCase();
+      final panRegex = RegExp(r'^[A-Z]{5}[0-9]{4}[A-Z]$');
+      if (pan.isNotEmpty && !panRegex.hasMatch(pan)) {
+        setState(() => _fieldErrors['pan'] = 'Enter valid PAN: 5 letters, 4 digits, 1 letter (e.g. ABCDE1234F)');
+        _showToast('Please enter a valid PAN (5 letters + 4 digits + 1 letter)', isError: true);
         return;
       }
       setState(() => _currentStep = 4);
@@ -232,27 +255,43 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
 
   Future<void> _pickPhoto({required bool isOutside}) async {
     try {
-      final picked = await _picker.pickImage(
-        source: ImageSource.camera,
-        imageQuality: 85,
-        maxWidth: 1200,
-      );
-      if (picked != null) {
+      XFile? picked;
+      try {
+        picked = await _picker.pickImage(
+          source: ImageSource.camera,
+          imageQuality: 85,
+          maxWidth: 1200,
+        );
+      } catch (e) {
+        if (mounted) {
+          _showToast('Camera unavailable on simulator, opening Gallery...');
+        }
+        picked = await _picker.pickImage(
+          source: ImageSource.gallery,
+          imageQuality: 85,
+          maxWidth: 1200,
+        );
+      }
+
+      if (picked != null && mounted) {
         final bytes = await picked.readAsBytes();
+        if (!mounted) return;
         setState(() {
           if (isOutside) {
             _outsidePhotoBytes = bytes;
-            _outsidePhotoFilename = picked.name;
+            _outsidePhotoFilename = picked!.name;
             _fieldErrors.remove('outsidePhoto');
           } else {
             _insidePhotoBytes = bytes;
-            _insidePhotoFilename = picked.name;
+            _insidePhotoFilename = picked!.name;
             _fieldErrors.remove('insidePhoto');
           }
         });
       }
     } catch (e) {
-      _showToast('Failed to capture photo: $e');
+      if (mounted) {
+        _showToast('Failed to capture photo: $e', isError: true);
+      }
     }
   }
 
@@ -312,104 +351,103 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
       },
       child: Scaffold(
         backgroundColor: const Color(0xFFF8FAFC),
-        body: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              // Top White Header Bar (Clean, readable, white background)
-              _buildTopHeader(),
+        body: Column(
+          children: [
+            // Top White Header Bar (RedyonSubHeader across all wizard steps)
+            _buildTopHeader(),
 
-              // Content Area
-              Expanded(
-                child: _buildStepBody(),
-              ),
-            ],
-          ),
+            // Green Numbered Stepper (1---2---3---4---5) below header
+            _buildSegmentedProgressBar(),
+
+            // Content Area
+            Expanded(
+              child: _buildStepBody(),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  // Top White Header Bar with Progress Bar
+  // Top White Header Bar
   Widget _buildTopHeader() {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0), width: 1)),
-      ),
-      padding: const EdgeInsets.fromLTRB(10, 8, 16, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.arrow_back, color: Color(0xFF0F172A), size: 24),
-                onPressed: _onBack,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  _getStepTitle(),
-                  style: const TextStyle(
-                    color: Color(0xFF0F172A),
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.3,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          // Segmented Progress Bar (6 segments on clean white header)
-          _buildSegmentedProgressBar(),
-        ],
-      ),
+    return RedyonSubHeader(
+      title: _getStepTitle(),
+      icon: Icons.assignment_outlined,
+      onBack: _onBack,
     );
   }
 
   Widget _buildSegmentedProgressBar() {
-    // 6 segments
-    // Step 0 in wizard = Step 2 of flow (Shop & Customer Details) -> segment index 1 active
-    // Step 1 = Step 3 (Photos) -> segment index 2 active
-    // Step 2 = Step 4 (Contact) -> segment index 3 active
-    // Step 3 = Step 5 (Tax) -> segment index 4 active
-    // Step 4 = Step 6 (Review) -> segment index 5 active
-    // Step 5 = Finish -> all segments completed + checkmark dot!
-    final activeIndex = _currentStep == 5 ? 5 : (_currentStep + 1);
-    final isFinishScreen = _currentStep == 5;
+    const green = Color(0xFF16A34A);
+    const greenRing = Color(0xFFBBF7D0);
+    const totalSteps = 5;
+    final isFinishScreen = _currentStep >= 5;
 
-    return Row(
-      children: [
-        for (int i = 0; i < 6; i++) ...[
-          Expanded(
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
-              height: 4.0,
-              decoration: BoxDecoration(
-                color: (i <= activeIndex) ? const Color(0xFFDC2626) : const Color(0xFFE2E8F0),
-                borderRadius: BorderRadius.circular(2),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(22, 12, 22, 4),
+      child: Row(
+        children: [
+          for (int i = 0; i < totalSteps; i++) ...[
+            Builder(
+              builder: (context) {
+                final isCompleted = isFinishScreen || i < _currentStep;
+                final isCurrent = !isFinishScreen && i == _currentStep;
+
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  width: 26,
+                  height: 26,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: (isCompleted || isCurrent) ? green : Colors.white,
+                    border: Border.all(
+                      color: isCurrent
+                          ? greenRing
+                          : (isCompleted ? green : const Color(0xFFCBD5E1)),
+                      width: isCurrent ? 3 : 1.5,
+                    ),
+                    boxShadow: isCurrent
+                        ? [
+                            BoxShadow(
+                              color: green.withValues(alpha: 0.22),
+                              blurRadius: 6,
+                              offset: const Offset(0, 2),
+                            ),
+                          ]
+                        : null,
+                  ),
+                  alignment: Alignment.center,
+                  child: isCompleted
+                      ? const Icon(Icons.check_rounded, size: 15, color: Colors.white)
+                      : Text(
+                          '${i + 1}',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: isCurrent ? Colors.white : const Color(0xFF64748B),
+                          ),
+                        ),
+                );
+              },
+            ),
+            if (i < totalSteps - 1)
+              Expanded(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  height: 2.5,
+                  margin: const EdgeInsets.symmetric(horizontal: 4),
+                  decoration: BoxDecoration(
+                    color: (isFinishScreen || i < _currentStep)
+                        ? green
+                        : const Color(0xFFE2E8F0),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
               ),
-            ),
-          ),
-          if (i < 5) const SizedBox(width: 6),
+          ],
         ],
-        if (isFinishScreen) ...[
-          const SizedBox(width: 8),
-          Container(
-            width: 14,
-            height: 14,
-            decoration: const BoxDecoration(
-              color: Color(0xFF16A34A),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.check, size: 10, color: Colors.white),
-          ),
-        ],
-      ],
+      ),
     );
   }
 
@@ -440,7 +478,7 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
       children: [
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -458,7 +496,7 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: const Color(0xFFE2E8F0)),
                   ),
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -514,10 +552,6 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
                         controller: _aadhaarController,
                         hintText: 'Enter Aadhaar number (optional)',
                         keyboardType: TextInputType.number,
-                        trailingIcon: Icons.qr_code_scanner_rounded,
-                        onTrailingTap: () {
-                          _showToast('Aadhaar Scanner ready');
-                        },
                       ),
                     ],
                   ),
@@ -549,13 +583,13 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
       children: [
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildInfoBanner(
-                  title: 'Upload shop photos',
-                  message: 'Please upload clear photos of the shop.\nBoth inside and outside photos are required.',
+                  title: 'Take shop photos',
+                  message: 'Please take clear live photos of the shop.\nBoth inside and outside photos are required.',
                 ),
                 const SizedBox(height: 16),
 
@@ -563,7 +597,7 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
                 _buildPhotoSection(
                   stepNumber: '1',
                   title: 'SHOP OUTSIDE PHOTO',
-                  subtitle: 'Upload photo of the shop from outside',
+                  subtitle: 'Take photo of the shop from outside',
                   photoBytes: _outsidePhotoBytes,
                   errorText: _fieldErrors['outsidePhoto'],
                   onPick: () => _pickPhoto(isOutside: true),
@@ -579,7 +613,7 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
                 _buildPhotoSection(
                   stepNumber: '2',
                   title: 'SHOP INSIDE PHOTO',
-                  subtitle: 'Upload photo of the shop from inside with shop owner',
+                  subtitle: 'Take photo of the shop from inside with shop owner',
                   photoBytes: _insidePhotoBytes,
                   errorText: _fieldErrors['insidePhoto'],
                   onPick: () => _pickPhoto(isOutside: false),
@@ -782,7 +816,7 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
       children: [
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -790,7 +824,7 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
                   title: 'Fill contact and address details',
                   message: 'Enter partner contact number and verify shop address.',
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
 
                 // Card 1: Contact Details
                 Container(
@@ -799,7 +833,7 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: const Color(0xFFE2E8F0)),
                   ),
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -815,6 +849,8 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
                         hintText: 'Enter 10-digit mobile number',
                         keyboardType: TextInputType.phone,
                         prefixText: '+91 ',
+                        maxLength: 10,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                         errorKey: 'phone',
                       ),
 
@@ -835,6 +871,8 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
                         hintText: 'Enter secondary number (optional)',
                         keyboardType: TextInputType.phone,
                         prefixText: '+91 ',
+                        maxLength: 10,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       ),
 
                       const Padding(
@@ -867,7 +905,7 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: const Color(0xFFE2E8F0)),
                   ),
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -906,16 +944,16 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
                         child: Divider(height: 1, color: Color(0xFFF1F5F9)),
                       ),
 
-                      // City & District Row
+                      // City & District Row (Read-Only)
                       Row(
                         children: [
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text('CITY / TOWN*', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+                                const Text('CITY / TOWN*', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF0F172A))),
                                 const SizedBox(height: 6),
-                                _buildTextField(controller: _cityController, hintText: 'City'),
+                                _buildTextField(controller: _cityController, hintText: 'City', readOnly: true),
                               ],
                             ),
                           ),
@@ -924,9 +962,9 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text('DISTRICT*', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+                                const Text('DISTRICT*', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF0F172A))),
                                 const SizedBox(height: 6),
-                                _buildTextField(controller: _districtController, hintText: 'District'),
+                                _buildTextField(controller: _districtController, hintText: 'District', readOnly: true),
                               ],
                             ),
                           ),
@@ -934,16 +972,16 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
                       ),
                       const SizedBox(height: 14),
 
-                      // State & Pincode Row
+                      // State & Pincode Row (Read-Only)
                       Row(
                         children: [
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text('STATE*', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+                                const Text('STATE*', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF0F172A))),
                                 const SizedBox(height: 6),
-                                _buildTextField(controller: _stateController, hintText: 'State'),
+                                _buildTextField(controller: _stateController, hintText: 'State', readOnly: true),
                               ],
                             ),
                           ),
@@ -952,12 +990,13 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text('PINCODE*', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+                                const Text('PINCODE*', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF0F172A))),
                                 const SizedBox(height: 6),
                                 _buildTextField(
                                   controller: _pincodeController,
                                   hintText: 'Pincode',
                                   keyboardType: TextInputType.number,
+                                  readOnly: true,
                                 ),
                               ],
                             ),
@@ -992,7 +1031,7 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
       children: [
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1000,7 +1039,7 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
                   title: 'Tax Information',
                   message: 'Please provide tax details of the shop.\nYou can provide either GST number or PAN number.',
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
 
                 // 1. DO YOU HAVE GST NO?
                 Container(
@@ -1009,26 +1048,28 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: const Color(0xFFE2E8F0)),
                   ),
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '1. DO YOU HAVE GST NO?',
-                                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
-                              ),
-                              SizedBox(height: 4),
-                              Text(
-                                'Switch ON if you have GST number\nSwitch OFF if you do not have GST number',
-                                style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B), height: 1.35),
-                              ),
-                            ],
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '1. DO YOU HAVE GST NO?',
+                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
+                                ),
+                                SizedBox(height: 4),
+                                Text(
+                                  'Switch ON if you have GST number\nSwitch OFF if you do not have GST number',
+                                  style: TextStyle(fontSize: 11, color: Color(0xFF64748B), height: 1.35),
+                                ),
+                              ],
+                            ),
                           ),
                           Row(
                             children: [
@@ -1077,16 +1118,16 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
                                         children: const [
                                           Text(
                                             'GST NUMBER ',
-                                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Color(0xFF0F172A)),
+                                            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Color(0xFF0F172A)),
                                           ),
                                           Text(
                                             '(REQUIRED)',
-                                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Color(0xFFDC2626)),
+                                            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Color(0xFFDC2626)),
                                           ),
                                         ],
                                       ),
                                       const SizedBox(height: 2),
-                                      const Text('Enter valid GST number of the shop', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                                      const Text('15-char GSTIN (e.g. 22AAAAA0000A1Z5)', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
                                     ],
                                   ),
                                 ],
@@ -1094,8 +1135,13 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
                               const SizedBox(height: 10),
                               _buildTextField(
                                 controller: _gstController,
-                                hintText: 'Enter GST number',
+                                hintText: 'e.g. 22AAAAA0000A1Z5',
                                 textCapitalization: TextCapitalization.characters,
+                                maxLength: 15,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9]')),
+                                  _UpperCaseTextFormatter(),
+                                ],
                                 errorKey: 'gst',
                               ),
                             ],
@@ -1131,7 +1177,7 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: const Color(0xFFE2E8F0)),
                   ),
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -1139,24 +1185,32 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
                         children: [
                           _buildBadgeIcon('PAN', const Color(0xFF475569)),
                           const SizedBox(width: 10),
-                          const Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'PAN NUMBER (OPTIONAL)',
-                                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Color(0xFF0F172A)),
-                              ),
-                              SizedBox(height: 2),
-                              Text('Enter PAN number if GST number is not available', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
-                            ],
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'PAN NUMBER (OPTIONAL)',
+                                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Color(0xFF0F172A)),
+                                ),
+                                SizedBox(height: 2),
+                                Text('5 letters + 4 digits + 1 letter (e.g. ABCDE1234F)', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                              ],
+                            ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 10),
                       _buildTextField(
                         controller: _panController,
-                        hintText: 'Enter PAN number (optional)',
+                        hintText: 'e.g. ABCDE1234F',
                         textCapitalization: TextCapitalization.characters,
+                        maxLength: 10,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9]')),
+                          _UpperCaseTextFormatter(),
+                        ],
+                        errorKey: 'pan',
                       ),
                     ],
                   ),
@@ -1196,7 +1250,7 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
       children: [
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1204,7 +1258,7 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
                   title: 'Review your visit details',
                   message: 'Please review all the information below.\nYou can edit any details before submitting.',
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
 
                 // VISIT SUMMARY Header & EDIT ALL
                 Row(
@@ -1212,7 +1266,7 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
                   children: [
                     const Text(
                       'VISIT SUMMARY',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF0F172A), letterSpacing: 0.5),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF0F172A), letterSpacing: 0.4),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => setState(() => _currentStep = 0),
@@ -1319,7 +1373,7 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Ready to Submit', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: Color(0xFF166534))),
+                            Text('Ready to Submit', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: Color(0xFF166534))),
                             SizedBox(height: 2),
                             Text('All details are complete.\nYou can submit the visit now.', style: TextStyle(fontSize: 11, color: Color(0xFF15803D), height: 1.3)),
                           ],
@@ -1367,7 +1421,7 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
                           children: [
                             Text(
                               'SUBMIT VISIT',
-                              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: 0.6),
+                              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, letterSpacing: 0.5),
                             ),
                             Text(
                               'Tap to finish and submit visit',
@@ -1410,7 +1464,7 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: Color(0xFF0F172A))),
+                  Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF0F172A))),
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
@@ -1443,198 +1497,122 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
   // ==========================================
   Widget _buildStepFinishSuccess() {
     final shopName = _createdAgent?.shopName ?? (_shopNameController.text.trim().isNotEmpty ? _shopNameController.text.trim() : 'Sharma Garments');
+    final customerName = _createdAgent?.ownerName ?? (_customerNameController.text.trim().isNotEmpty ? _customerNameController.text.trim() : 'Rajesh Sharma');
+    final addressParts = [
+      _addressLine1Controller.text.trim(),
+      _addressLine2Controller.text.trim(),
+    ].where((e) => e.isNotEmpty).toList();
+    final addressText = _createdAgent?.address.trim().isNotEmpty == true
+        ? _createdAgent!.address.trim()
+        : (addressParts.isNotEmpty ? addressParts.join(', ') : 'Main Market Road');
+    final cityText = _createdAgent?.city?.trim().isNotEmpty == true
+        ? _createdAgent!.city!.trim()
+        : (_cityController.text.trim().isNotEmpty ? _cityController.text.trim() : 'Salem');
+
     final isYellowPending = _createdAgent != null && (_createdAgent!.isYellowConflict || _createdAgent!.status == 'pending');
     final hasConflict = _createdAgent?.isYellowConflict == true;
     final isRejected = _createdAgent != null && _createdAgent!.status == 'rejected';
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      padding: const EdgeInsets.fromLTRB(24, 6, 24, 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // Celebratory Animated Status Badges (Checkmark / Clock / Cross)
+          // Compact Celebratory Badge with Party Popper Confetti
           if (isYellowPending)
-            const AnimatedClockBadge(size: 76)
+            const AnimatedClockBadge(size: 64)
           else if (isRejected)
-            const AnimatedCrossBadge(size: 76)
+            const AnimatedCrossBadge(size: 64)
           else
             const AnimatedCheckmarkBadge(
-              size: 80,
+              size: 68,
               showConfetti: true,
               showRipple: true,
             ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 4),
 
           Text(
             isYellowPending
-                ? 'Visit Submitted\nfor Admin Approval'
-                : (isRejected ? 'Visit Marked as\nExcluded / Rejected' : 'Visit Completed\nSuccessfully!'),
+                ? 'Visit Submitted for Approval'
+                : (isRejected ? 'Visit Marked as Excluded' : 'Visit Completed!'),
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 20.5, fontWeight: FontWeight.w700, color: Color(0xFF1E293B), height: 1.2),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF1E293B), height: 1.2),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Text(
             isYellowPending
                 ? (hasConflict
-                    ? 'Pending approval due to nearby partner within 500m.'
-                    : 'Your shop visit has been submitted and is awaiting approval.')
-                : (isRejected ? 'Location is outside authorized territory.' : 'Your visit has been recorded.'),
+                    ? 'Thank you! Pending admin approval (nearby partner within 500m).'
+                    : 'Thank you! Your visit is submitted and awaiting approval.')
+                : (isRejected
+                    ? 'Location is outside authorized territory.'
+                    : 'Thank you! Your shop visit has been recorded successfully.'),
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+            style: const TextStyle(fontSize: 12, color: Color(0xFF64748B), height: 1.35),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
 
-          // Status Confirmation banner
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: isYellowPending
-                  ? const Color(0xFFFFFBEB)
-                  : (isRejected ? const Color(0xFFFEF2F2) : const Color(0xFFF0FDF4)),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: isYellowPending
-                    ? const Color(0xFFFDE68A)
-                    : (isRejected ? const Color(0xFFFCA5A5) : const Color(0xFFBBF7D0)),
-              ),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  isYellowPending
-                      ? Icons.hourglass_top_rounded
-                      : (isRejected ? Icons.error_outline_rounded : Icons.verified_rounded),
-                  color: isYellowPending
-                      ? const Color(0xFFD97706)
-                      : (isRejected ? const Color(0xFFDC2626) : const Color(0xFF16A34A)),
-                  size: 22,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        isYellowPending ? 'Pending Verification' : (isRejected ? 'Notice' : 'Thank you!'),
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                          color: isYellowPending
-                              ? const Color(0xFFB45309)
-                              : (isRejected ? const Color(0xFF991B1B) : const Color(0xFF15803D)),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        isYellowPending
-                            ? (hasConflict
-                                ? 'Nearby partner conflict detected. Admin will verify and approve.'
-                                : 'All shop details and photos saved. Admin will verify shortly.')
-                            : (isRejected
-                                ? 'Location is outside authorized distributor zone.'
-                                : 'All details have been saved successfully.'),
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: isYellowPending
-                              ? const Color(0xFF92400E)
-                              : (isRejected ? const Color(0xFF7F1D1D) : const Color(0xFF166534)),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          // Unified Professional Summary Card (Shop Name + Serial No. 1 & 2)
+          // Compact Centered Visit Details Card (Shop Name, Customer Name, Address, City)
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(14),
               border: Border.all(color: const Color(0xFFE2E8F0)),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.03),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
                 ),
               ],
             ),
             child: Column(
               children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEFF6FF),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(Icons.storefront_rounded, color: Color(0xFF2E5AAC), size: 22),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'SHOP NAME',
-                            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF64748B), letterSpacing: 0.6),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            shopName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF1E293B)),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                _buildCompactSummaryRow(
+                  icon: Icons.storefront_rounded,
+                  label: 'Shop Name',
+                  value: shopName,
                 ),
                 const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 14),
+                  padding: EdgeInsets.symmetric(vertical: 9),
                   child: Divider(height: 1, color: Color(0xFFF1F5F9)),
                 ),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                  ),
-                  child: Column(
-                    children: [
-                      const Text(
-                        'VISIT NO.',
-                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF64748B), letterSpacing: 0.6),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        _serialNo1,
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF2E5AAC), letterSpacing: 0.6),
-                      ),
-                    ],
-                  ),
+                _buildCompactSummaryRow(
+                  icon: Icons.person_outline_rounded,
+                  label: 'Customer Name',
+                  value: customerName,
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 9),
+                  child: Divider(height: 1, color: Color(0xFFF1F5F9)),
+                ),
+                _buildCompactSummaryRow(
+                  icon: Icons.location_on_outlined,
+                  label: 'Address',
+                  value: addressText,
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 9),
+                  child: Divider(height: 1, color: Color(0xFFF1F5F9)),
+                ),
+                _buildCompactSummaryRow(
+                  icon: Icons.location_city_rounded,
+                  label: 'City',
+                  value: cityText,
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
 
           // Action Buttons Row (Clean & Properly Aligned)
           Row(
             children: [
               Expanded(
                 child: SizedBox(
-                  height: 46,
+                  height: 44,
                   child: OutlinedButton.icon(
                     onPressed: () => Navigator.of(context).pop(),
                     style: OutlinedButton.styleFrom(
@@ -1650,7 +1628,7 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: SizedBox(
-                  height: 46,
+                  height: 44,
                   child: FilledButton.tonalIcon(
                     onPressed: () {
                       Navigator.of(context).push(
@@ -1676,7 +1654,7 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
           // Primary CTA: BACK TO DASHBOARD
           SizedBox(
             width: double.infinity,
-            height: 48,
+            height: 46,
             child: ElevatedButton.icon(
               onPressed: () => Navigator.of(context).popUntil((route) => route.isFirst),
               style: ElevatedButton.styleFrom(
@@ -1691,6 +1669,45 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildCompactSummaryRow({
+    required IconData icon,
+    required String label,
+    required String value,
+  }) {
+    return Row(
+      children: [
+        Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            color: const Color(0xFFF1F5F9),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(icon, size: 16, color: const Color(0xFF334155)),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500, color: Color(0xFF64748B)),
+              ),
+              const SizedBox(height: 1),
+              Text(
+                value,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -1731,7 +1748,7 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
                 if (title.isNotEmpty) ...[
                   Text(
                     title,
-                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Color(0xFF0F172A)),
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: Color(0xFF0F172A)),
                   ),
                   const SizedBox(height: 3),
                 ],
@@ -1770,14 +1787,17 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    label,
-                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: Color(0xFF0F172A)),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: Color(0xFF0F172A)),
+                    ),
                   ),
                   if (isRequired)
-                    const Text('*', style: TextStyle(color: Color(0xFFDC2626), fontWeight: FontWeight.bold)),
+                    const Text('*', style: TextStyle(color: Color(0xFFDC2626), fontWeight: FontWeight.w600)),
                 ],
               ),
               const SizedBox(height: 2),
@@ -1798,12 +1818,18 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
     IconData? trailingIcon,
     VoidCallback? onTrailingTap,
     String? errorKey,
+    bool readOnly = false,
+    int? maxLength,
+    List<TextInputFormatter>? inputFormatters,
   }) {
     final String? err = errorKey != null ? _fieldErrors[errorKey] : null;
     final bool hasError = err != null && err.isNotEmpty;
 
     return TextFormField(
       controller: controller,
+      readOnly: readOnly,
+      maxLength: maxLength,
+      inputFormatters: inputFormatters,
       keyboardType: keyboardType,
       textCapitalization: textCapitalization,
       onChanged: errorKey != null
@@ -1813,22 +1839,31 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
               }
             }
           : null,
-      style: const TextStyle(fontSize: 13.5, color: Color(0xFF1E293B), fontWeight: FontWeight.w500),
+      style: TextStyle(
+        fontSize: 13,
+        color: readOnly ? const Color(0xFF475569) : const Color(0xFF1E293B),
+        fontWeight: FontWeight.w500,
+      ),
       decoration: InputDecoration(
+        counterText: '',
         hintText: hintText,
-        hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8), fontWeight: FontWeight.normal),
+        hintStyle: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8), fontWeight: FontWeight.normal),
         errorText: err,
-        errorStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFFDC2626)),
+        errorStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Color(0xFFDC2626)),
         prefixText: prefixText,
-        prefixStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: Color(0xFF1E293B)),
-        suffixIcon: trailingIcon != null
-            ? IconButton(
-                icon: Icon(trailingIcon, color: const Color(0xFF475569), size: 20),
-                onPressed: onTrailingTap,
-              )
-            : null,
+        prefixStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Color(0xFF1E293B)),
+        suffixIcon: readOnly
+            ? const Icon(Icons.lock_outline_rounded, color: Color(0xFF94A3B8), size: 17)
+            : (trailingIcon != null
+                ? IconButton(
+                    icon: Icon(trailingIcon, color: const Color(0xFF475569), size: 20),
+                    onPressed: onTrailingTap,
+                  )
+                : null),
         filled: true,
-        fillColor: hasError ? const Color(0xFFFEF2F2) : Colors.white,
+        fillColor: hasError
+            ? const Color(0xFFFEF2F2)
+            : (readOnly ? const Color(0xFFF1F5F9) : Colors.white),
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
@@ -1891,7 +1926,7 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
             children: [
               Text(
                 title,
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: 0.8),
+                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, letterSpacing: 0.6),
               ),
               const SizedBox(width: 8),
               const Icon(Icons.arrow_forward_rounded, size: 18),
@@ -1900,5 +1935,12 @@ class _RetailerVisitWizardScreenState extends State<RetailerVisitWizardScreen> {
         ),
       ),
     );
+  }
+}
+
+class _UpperCaseTextFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    return newValue.copyWith(text: newValue.text.toUpperCase());
   }
 }

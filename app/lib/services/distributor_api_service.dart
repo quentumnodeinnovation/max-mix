@@ -188,10 +188,61 @@ class DistributorApiService {
     return TrackingSessionModel.fromJson(body['data'] as Map<String, dynamic>);
   }
 
-  Future<List<AgentModel>> getAgents() async {
-    final res = await http.get(Uri.parse('$baseUrl/agents'), headers: _headers()).timeout(const Duration(seconds: 8));
+  Future<List<AgentModel>> getAgents({
+    String? status,
+    DateTime? fromDate,
+    DateTime? toDate,
+    String? area,
+    String? search,
+    bool visitOnly = false,
+  }) async {
+    final result = await getAgentsPaginated(
+      status: status,
+      fromDate: fromDate,
+      toDate: toDate,
+      area: area,
+      search: search,
+      visitOnly: visitOnly,
+      paginated: false,
+    );
+    return result.items;
+  }
+
+  Future<({List<AgentModel> items, bool hasMore, int total})> getAgentsPaginated({
+    int page = 1,
+    int perPage = 20,
+    bool paginated = true,
+    String? status,
+    DateTime? fromDate,
+    DateTime? toDate,
+    String? area,
+    String? search,
+    bool visitOnly = false,
+  }) async {
+    final params = <String, String>{};
+    if (paginated) {
+      params['page'] = '$page';
+      params['per_page'] = '$perPage';
+    }
+    if (visitOnly) params['visit_only'] = '1';
+    if (status != null && status.isNotEmpty && status != 'all') params['status'] = status;
+    if (area != null && area.isNotEmpty && area != 'all') params['area'] = area;
+    if (search != null && search.trim().isNotEmpty) params['search'] = search.trim();
+    if (fromDate != null) params['from_date'] = fromDate.toIso8601String().split('T').first;
+    if (toDate != null) params['to_date'] = toDate.toIso8601String().split('T').first;
+
+    final uri = Uri.parse('$baseUrl/agents').replace(
+      queryParameters: params.isEmpty ? null : params,
+    );
+    final res = await http.get(uri, headers: _headers()).timeout(const Duration(seconds: 8));
     final body = _decode(res);
-    return (body['data'] as List).map((e) => AgentModel.fromJson(e as Map<String, dynamic>)).toList();
+    final items = (body['data'] as List).map((e) => AgentModel.fromJson(e as Map<String, dynamic>)).toList();
+    final meta = body['meta'] as Map<String, dynamic>?;
+    return (
+      items: items,
+      hasMore: meta?['has_more'] == true,
+      total: (meta?['total'] as num?)?.toInt() ?? items.length,
+    );
   }
 
   Future<({List<AgentModel> items, bool hasMore, int total})> getBecomeFamilyVisits({

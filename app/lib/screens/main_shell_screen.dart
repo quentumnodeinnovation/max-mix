@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/distributor_models.dart';
 import '../providers/distributor_provider.dart';
+import '../widgets/redyon_sub_header.dart';
 import 'agents_list_screen.dart';
 import 'all_partners_table_screen.dart';
 import 'exchange_stock_screen.dart';
@@ -150,6 +151,11 @@ class _MainShellScreenState extends State<MainShellScreen> {
           );
       }
     }
+
+    final showMainHeader = _footerIndex != 0 &&
+        _footerIndex != 1 &&
+        _footerIndex != 3 &&
+        !(_footerIndex == 2 && _hubSubView == 'mix_max_order');
 
     return Scaffold(
       key: _scaffoldKey,
@@ -315,83 +321,84 @@ class _MainShellScreenState extends State<MainShellScreen> {
       ),
       body: Column(
         children: [
-          // Identical REDYON Header across the entire app
-          Container(
-            width: double.infinity,
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(bottom: BorderSide(color: Color(0xFFF1F5F9), width: 1)),
-            ),
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'redyon',
-                        style: TextStyle(
-                          color: Color(0xFF1E293B),
-                          fontSize: 21,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.4,
-                          height: 1.05,
+          // Identical REDYON Header across the entire app (hidden on Visit, Partner, Order Book & Redyon Order)
+          if (showMainHeader)
+            Container(
+              width: double.infinity,
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                border: Border(bottom: BorderSide(color: Color(0xFFF1F5F9), width: 1)),
+              ),
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'redyon',
+                          style: TextStyle(
+                            color: Color(0xFF1E293B),
+                            fontSize: 21,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.4,
+                            height: 1.05,
+                          ),
                         ),
                       ),
-                    ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (provider.isLoading)
-                          const Padding(
-                            padding: EdgeInsets.only(right: 10),
-                            child: SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF1E293B)),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (provider.isLoading)
+                            const Padding(
+                              padding: EdgeInsets.only(right: 10),
+                              child: SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF1E293B)),
+                              ),
+                            ),
+                          InkWell(
+                            onTap: () => _openHubSection('support'),
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: const Color(0xFFE2E8F0)),
+                              ),
+                              child: const Icon(Icons.headset_mic_outlined, color: Color(0xFF334155), size: 19),
                             ),
                           ),
-                        InkWell(
-                          onTap: () => _openHubSection('support'),
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            width: 34,
-                            height: 34,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF8FAFC),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                          const SizedBox(width: 10),
+                          InkWell(
+                            onTap: () => _openHubSection('profile'),
+                            borderRadius: BorderRadius.circular(999),
+                            child: Container(
+                              width: 34,
+                              height: 34,
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Color(0xFF334155),
+                              ),
+                              child: const Icon(Icons.person_rounded, color: Colors.white, size: 20),
                             ),
-                            child: const Icon(Icons.headset_mic_outlined, color: Color(0xFF334155), size: 19),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        InkWell(
-                          onTap: () => _openHubSection('profile'),
-                          borderRadius: BorderRadius.circular(999),
-                          child: Container(
-                            width: 34,
-                            height: 34,
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Color(0xFF334155),
-                            ),
-                            child: const Icon(Icons.person_rounded, color: Colors.white, size: 20),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
           Expanded(
             child: MediaQuery.removePadding(
               context: context,
-              removeTop: true,
+              removeTop: showMainHeader,
               child: activeBody,
             ),
           ),
@@ -1752,114 +1759,237 @@ class _OrderHubView extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Flush Order Book Toolbar (Matches Market Visit & Partner Hub)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(10, 6, 16, 14),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(bottom: Radius.circular(18)),
-                border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  IconButton(
-                    onPressed: onBack,
-                    icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF334155), size: 18),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                  ),
-                  const SizedBox(width: 4),
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEFF6FF),
-                      borderRadius: BorderRadius.circular(11),
-                    ),
-                    child: const Icon(Icons.shopping_bag_outlined, color: Color(0xFF1D4ED8), size: 21),
-                  ),
-                  const SizedBox(width: 10),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'ORDER BOOK',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 16.5,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.3,
-                            color: Color(0xFF0F172A),
-                          ),
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          'Create partner sales orders, track summaries and achieve targets.',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 12, color: Color(0xFF64748B), height: 1.25),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+            // Dynamic Sub Header (No subtitle)
+            RedyonSubHeader(
+              title: 'Order Book',
+              icon: Icons.shopping_bag_outlined,
+              iconColor: const Color(0xFF1D4ED8),
+              iconBgColor: const Color(0xFFEFF6FF),
+              onBack: onBack,
             ),
 
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Row 1: 1. MAKE ORDER & 2. ORDER SUMMARY
-                  IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: _OrderFeatureCard(
-                            title: 'Make Order',
-                            description: 'Create new sales order for your partners & generate invoice.',
-                            buttonLabel: 'Make Order',
-                            icon: Icons.shopping_cart_outlined,
-                            accentColor: const Color(0xFF1D4ED8),
-                            iconBg: const Color(0xFFEFF6FF),
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(builder: (_) => const MakeOrderScreen()),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _OrderFeatureCard(
-                            title: 'Order Summary',
-                            description: 'See all partner sales orders, status updates, edit & invoices.',
-                            buttonLabel: 'Order Summary',
-                            icon: Icons.description_outlined,
-                            accentColor: const Color(0xFF1D4ED8),
-                            iconBg: const Color(0xFFEFF6FF),
-                            badgeText: ordersCount > 0 ? '$ordersCount' : null,
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(builder: (_) => const ViewOrdersScreen()),
-                            ),
-                          ),
-                        ),
-                      ],
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      'Order Actions',
+                      style: TextStyle(
+                        color: Color(0xFF1E293B),
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
 
-                  // 3. Target & Goal Card
-                  const Padding(
-                    padding: EdgeInsets.only(top: 14),
-                    child: _OrderTargetGoalCard(
-                      percent: 72,
-                      achievedText: '₹7,20,000',
-                      targetText: '₹10,00,000',
+                  // 1. Featured Hero Action Card: MAKE ORDER (matching Market Visit style)
+                  Material(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(18),
+                    child: InkWell(
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const MakeOrderScreen()),
+                      ),
+                      borderRadius: BorderRadius.circular(18),
+                      child: Ink(
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF1E3A8A), Color(0xFF2563EB)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(18),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF2563EB).withValues(alpha: 0.28),
+                              blurRadius: 16,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 54,
+                              height: 54,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(15),
+                                border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                              ),
+                              child: const Icon(
+                                Icons.add_shopping_cart_rounded,
+                                color: Colors.white,
+                                size: 28,
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'MAKE ORDER',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 0.4,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Create partner sales order & generate invoice.',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(alpha: 0.88),
+                                      fontSize: 12,
+                                      height: 1.3,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Container(
+                              width: 36,
+                              height: 36,
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.white,
+                              ),
+                              child: const Icon(
+                                Icons.arrow_forward_rounded,
+                                color: Color(0xFF1E3A8A),
+                                size: 19,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  // 2. Full-width Accent Card: ORDER SUMMARY (Only Make Order + Order Summary + Target & Goal)
+                  Material(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    child: InkWell(
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const ViewOrdersScreen()),
+                      ),
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        padding: const EdgeInsets.all(15),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFA7F3D0), width: 1.2),
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFECFDF5), Colors.white],
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 46,
+                              height: 46,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFD1FAE5),
+                                borderRadius: BorderRadius.circular(13),
+                              ),
+                              child: const Icon(
+                                Icons.receipt_long_rounded,
+                                color: Color(0xFF059669),
+                                size: 24,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      const Text(
+                                        'ORDER SUMMARY',
+                                        style: TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFF1E293B),
+                                        ),
+                                      ),
+                                      if (ordersCount > 0) ...[
+                                        const SizedBox(width: 8),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF059669),
+                                            borderRadius: BorderRadius.circular(999),
+                                          ),
+                                          child: Text(
+                                            '$ordersCount',
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                  const SizedBox(height: 3),
+                                  const Text(
+                                    'See all partner sales orders, status updates, edit & invoices.',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: Color(0xFF64748B),
+                                      height: 1.3,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            const Icon(Icons.chevron_right_rounded, color: Color(0xFF059669), size: 22),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // 3. Real Target & Goal Card (Driven by Admin Sales Target + Live Sales Achieved)
+                  Builder(
+                    builder: (_) {
+                      final achieved = provider.summary?.salesAchieved ??
+                          provider.summary?.ordersTotalValue ??
+                          0.0;
+                      final target = provider.summary?.salesTarget ?? 0.0;
+                      final pct = target > 0
+                          ? ((achieved / target) * 100).round().clamp(0, 100)
+                          : 0;
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: _OrderTargetGoalCard(
+                          percent: pct,
+                          achievedText: _formatRupees(achieved),
+                          targetText: target > 0 ? _formatRupees(target) : 'Not Set',
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),
@@ -1868,6 +1998,20 @@ class _OrderHubView extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  static String _formatRupees(double amount) {
+    final rounded = amount.round().toString();
+    if (rounded.length <= 3) return '₹$rounded';
+    final last3 = rounded.substring(rounded.length - 3);
+    var rest = rounded.substring(0, rounded.length - 3);
+    final parts = <String>[];
+    while (rest.length > 2) {
+      parts.insert(0, rest.substring(rest.length - 2));
+      rest = rest.substring(0, rest.length - 2);
+    }
+    if (rest.isNotEmpty) parts.insert(0, rest);
+    return '₹${parts.join(',')},$last3';
   }
 
   void _openFactoryCatalogSheet(BuildContext context, DistributorProvider provider) {
@@ -2693,140 +2837,222 @@ class _RedyonOrderHubBody extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Flush REDYON ORDER Toolbar
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(10, 6, 16, 14),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(bottom: Radius.circular(18)),
-                border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  IconButton(
-                    onPressed: onBack,
-                    icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF334155), size: 18),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                  ),
-                  const SizedBox(width: 4),
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFF7ED),
-                      borderRadius: BorderRadius.circular(11),
-                    ),
-                    child: const Icon(Icons.inventory_2_outlined, color: Color(0xFFEA580C), size: 21),
-                  ),
-                  const SizedBox(width: 10),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'REDYON ORDER',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 16.5,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.3,
-                            color: Color(0xFF0F172A),
-                          ),
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          'Manage factory purchases, stock summary & smart exchange.',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 12, color: Color(0xFF64748B), height: 1.25),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+            // Dynamic Sub Header (No main header, no subtitle)
+            RedyonSubHeader(
+              title: 'Redyon Order',
+              icon: Icons.inventory_2_outlined,
+              iconColor: const Color(0xFFEA580C),
+              iconBgColor: const Color(0xFFFFF7ED),
+              onBack: onBack,
             ),
 
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Row 1: 1) MAKE PURCHASE & 2) PURCHASE REPORT
-                  IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: _OrderFeatureCard(
-                            title: 'Make Purchase',
-                            description: 'Browse REDYON factory catalog to buy stock or sample packs.',
-                            buttonLabel: 'Make Purchase',
-                            icon: Icons.add_shopping_cart_rounded,
-                            accentColor: const Color(0xFFEA580C),
-                            iconBg: const Color(0xFFFFF7ED),
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(builder: (_) => const MakePurchaseScreen()),
-                            ),
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      'Redyon Order Actions',
+                      style: TextStyle(
+                        color: Color(0xFF1E293B),
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+
+                  // 1. Featured Hero Card: MAKE PURCHASE
+                  Material(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(18),
+                    child: InkWell(
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const MakePurchaseScreen()),
+                      ),
+                      borderRadius: BorderRadius.circular(18),
+                      child: Ink(
+                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF1E3A8A), Color(0xFF2563EB)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _OrderFeatureCard(
-                            title: 'Purchase Summary',
-                            description: 'View all factory purchases, tracking, PO PDF & dispatch status.',
-                            buttonLabel: 'Purchase Summary',
-                            icon: Icons.receipt_long_outlined,
-                            accentColor: const Color(0xFF0284C7),
-                            iconBg: const Color(0xFFF0F9FF),
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(builder: (_) => const PurchaseListScreen()),
+                          borderRadius: BorderRadius.circular(18),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF2563EB).withValues(alpha: 0.26),
+                              blurRadius: 16,
+                              offset: const Offset(0, 6),
                             ),
-                          ),
+                          ],
                         ),
-                      ],
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 50,
+                              height: 50,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
+                              ),
+                              child: const Icon(
+                                Icons.add_shopping_cart_rounded,
+                                color: Colors.white,
+                                size: 26,
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'MAKE PURCHASE',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.4,
+                                    ),
+                                  ),
+                                  SizedBox(height: 3),
+                                  Text(
+                                    'Factory Catalog',
+                                    style: TextStyle(
+                                      color: Color(0xFFDBEAFE),
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Container(
+                              width: 34,
+                              height: 34,
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.white,
+                              ),
+                              child: const Icon(
+                                Icons.arrow_forward_rounded,
+                                color: Color(0xFF1E3A8A),
+                                size: 18,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
 
                   const SizedBox(height: 12),
 
-                  // Row 2: 3) STOCK SUMMARY & 4) SMART EXCHANGE
-                  IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: _OrderFeatureCard(
-                            title: 'Stock Summary',
-                            description: 'View available stock, out-of-stock items & distributor inventory.',
-                            buttonLabel: 'Stock Summary',
-                            icon: Icons.assignment_outlined,
-                            accentColor: const Color(0xFF059669),
-                            iconBg: const Color(0xFFECFDF5),
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(builder: (_) => const StockSummaryScreen()),
-                            ),
+                  // 2. Two Balanced Side-by-Side Cards: Purchase Summary & Stock Summary
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _CompactRedyonTile(
+                          title: 'Purchase Summary',
+                          tag: 'View Purchases',
+                          icon: Icons.receipt_long_rounded,
+                          accentColor: const Color(0xFF0284C7),
+                          accentBg: const Color(0xFFF0F9FF),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const PurchaseListScreen()),
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _OrderFeatureCard(
-                            title: 'Smart Exchange',
-                            description: 'Exchange your stock D2D (Dist to Dist). List stock & complete exchange.',
-                            buttonLabel: 'Smart Exchange',
-                            icon: Icons.sync_rounded,
-                            accentColor: const Color(0xFF7B1FA2),
-                            iconBg: const Color(0xFFF3E8FF),
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(builder: (_) => const ExchangeHubScreen()),
-                            ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _CompactRedyonTile(
+                          title: 'Stock Summary',
+                          tag: 'View Stock',
+                          icon: Icons.inventory_2_rounded,
+                          accentColor: const Color(0xFF059669),
+                          accentBg: const Color(0xFFECFDF5),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const StockSummaryScreen()),
                           ),
                         ),
-                      ],
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  // 3. Full-width Accent Card: Smart Exchange
+                  Material(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    child: InkWell(
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const ExchangeHubScreen()),
+                      ),
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFDDD6FE), width: 1.2),
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFF5F3FF), Colors.white],
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFEDE9FE),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(
+                                Icons.sync_rounded,
+                                color: Color(0xFF7B1FA2),
+                                size: 22,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Smart Exchange',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF1E293B),
+                                    ),
+                                  ),
+                                  SizedBox(height: 2),
+                                  Text(
+                                    'D2D Stock Exchange',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: Color(0xFF7B1FA2),
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            const Icon(Icons.chevron_right_rounded, color: Color(0xFF7B1FA2), size: 22),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -3268,6 +3494,216 @@ class _MyReportScreenState extends State<_MyReportScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _CompactRedyonTile extends StatelessWidget {
+  final String title;
+  final String tag;
+  final IconData icon;
+  final Color accentColor;
+  final Color accentBg;
+  final VoidCallback onTap;
+
+  const _CompactRedyonTile({
+    required this.title,
+    required this.tag,
+    required this.icon,
+    required this.accentColor,
+    required this.accentBg,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF0F172A).withOpacity(0.03),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: accentBg,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(icon, color: accentColor, size: 20),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF0F172A),
+                  height: 1.2,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      tag,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: accentColor,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 15,
+                    color: accentColor,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OrderActionBox extends StatelessWidget {
+  final String title;
+  final String description;
+  final String? badgeText;
+  final IconData icon;
+  final Color accentColor;
+  final Color accentBg;
+  final String footerTag;
+  final VoidCallback onTap;
+
+  const _OrderActionBox({
+    required this.title,
+    required this.description,
+    this.badgeText,
+    required this.icon,
+    required this.accentColor,
+    required this.accentBg,
+    required this.footerTag,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.025),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: accentBg,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(icon, color: accentColor, size: 22),
+                  ),
+                  if (badgeText != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: accentBg,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        badgeText!,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: accentColor,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF1E293B),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Expanded(
+                child: Text(
+                  description,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: Color(0xFF64748B),
+                    height: 1.3,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Text(
+                    footerTag,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: accentColor,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(Icons.arrow_forward_rounded, size: 14, color: accentColor),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -4041,136 +4477,248 @@ class _DistributorDashboardViewState extends State<_DistributorDashboardView> {
               ),
             ),
 
-            // New Arrivals (Upcoming Shirts Demo Section) - Below Quick Actions
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 20, 16, 10),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(
-                      'New Arrivals',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Color(0xFF1E293B),
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w600,
+            // New Arrivals (Products marked "Show in App Home Page = Yes" or Demo fallback)
+            Builder(
+              builder: (context) {
+                final homeProducts = provider.clothingItems
+                    .where((item) => item.showOnHome)
+                    .toList();
+                final useBackendHome = homeProducts.isNotEmpty;
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'New Arrivals',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: Color(0xFF1E293B),
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            useBackendHome ? 'Featured' : 'Upcoming',
+                            style: const TextStyle(
+                              color: Color(0xFF2E5AAC),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                  SizedBox(width: 8),
-                  Text(
-                    'Upcoming',
-                    style: TextStyle(
-                      color: Color(0xFF2E5AAC),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-              child: GridView.count(
-                padding: EdgeInsets.zero,
-                crossAxisCount: 3,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 10,
-                childAspectRatio: 0.78,
-                children: [
-                  for (final shirt in _upcomingShirts)
-                    InkWell(
-                      onTap: () => widget.onOpenSection('mix_max_order'),
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: ClipRRect(
-                                borderRadius: const BorderRadius.vertical(top: Radius.circular(11)),
-                                child: SizedBox(
-                                  width: double.infinity,
-                                  child: Stack(
-                                    fit: StackFit.expand,
-                                    children: [
-                                      Image.asset(
-                                        shirt.assetPath,
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (_, _, _) => Container(
-                                          color: const Color(0xFFF8FAFC),
-                                          child: const Icon(Icons.checkroom_outlined, color: Color(0xFF2E5AAC), size: 32),
-                                        ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                      child: GridView.count(
+                        padding: EdgeInsets.zero,
+                        crossAxisCount: 3,
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        crossAxisSpacing: 10,
+                        mainAxisSpacing: 10,
+                        childAspectRatio: 0.78,
+                        children: useBackendHome
+                            ? [
+                                for (final item in homeProducts)
+                                  InkWell(
+                                    onTap: () => widget.onOpenSection('mix_max_order'),
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(color: const Color(0xFFE2E8F0)),
                                       ),
-                                      Positioned(
-                                        top: 7,
-                                        left: 7,
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFFEFF6FF),
-                                            borderRadius: BorderRadius.circular(4),
-                                          ),
-                                          child: const Text(
-                                            'UPCOMING',
-                                            style: TextStyle(
-                                              color: Color(0xFF2E5AAC),
-                                              fontSize: 8.5,
-                                              fontWeight: FontWeight.w600,
-                                              letterSpacing: 0.3,
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Expanded(
+                                            child: ClipRRect(
+                                              borderRadius: const BorderRadius.vertical(top: Radius.circular(11)),
+                                              child: SizedBox(
+                                                width: double.infinity,
+                                                child: Stack(
+                                                  fit: StackFit.expand,
+                                                  children: [
+                                                    if (item.imageUrl != null && item.imageUrl!.trim().isNotEmpty)
+                                                      Image.network(
+                                                        item.imageUrl!,
+                                                        fit: BoxFit.cover,
+                                                        errorBuilder: (_, _, _) => Container(
+                                                          color: const Color(0xFFF8FAFC),
+                                                          child: const Icon(Icons.checkroom_outlined, color: Color(0xFF2E5AAC), size: 32),
+                                                        ),
+                                                      )
+                                                    else
+                                                      Container(
+                                                        color: const Color(0xFFF8FAFC),
+                                                        child: const Icon(Icons.checkroom_outlined, color: Color(0xFF2E5AAC), size: 32),
+                                                      ),
+                                                    Positioned(
+                                                      top: 7,
+                                                      left: 7,
+                                                      child: Container(
+                                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                        decoration: BoxDecoration(
+                                                          color: const Color(0xFFEFF6FF),
+                                                          borderRadius: BorderRadius.circular(4),
+                                                        ),
+                                                        child: Text(
+                                                          item.category.toUpperCase(),
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow.ellipsis,
+                                                          style: const TextStyle(
+                                                            color: Color(0xFF2E5AAC),
+                                                            fontSize: 8.5,
+                                                            fontWeight: FontWeight.w600,
+                                                            letterSpacing: 0.3,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
                                             ),
                                           ),
-                                        ),
+                                          Padding(
+                                            padding: const EdgeInsets.fromLTRB(9, 7, 9, 8),
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  item.name,
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    color: Color(0xFF1E293B),
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  '₹${item.wholesalePrice.toStringAsFixed(0)}',
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    color: Color(0xFF64748B),
+                                                    fontSize: 10.5,
+                                                    fontWeight: FontWeight.w500,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(9, 7, 9, 8),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    shirt.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Color(0xFF1E293B),
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    shirt.tag,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Color(0xFF64748B),
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w400,
+                              ]
+                            : [
+                                for (final shirt in _upcomingShirts)
+                                  InkWell(
+                                    onTap: () => widget.onOpenSection('mix_max_order'),
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Expanded(
+                                            child: ClipRRect(
+                                              borderRadius: const BorderRadius.vertical(top: Radius.circular(11)),
+                                              child: SizedBox(
+                                                width: double.infinity,
+                                                child: Stack(
+                                                  fit: StackFit.expand,
+                                                  children: [
+                                                    Image.asset(
+                                                      shirt.assetPath,
+                                                      fit: BoxFit.cover,
+                                                      errorBuilder: (_, _, _) => Container(
+                                                        color: const Color(0xFFF8FAFC),
+                                                        child: const Icon(Icons.checkroom_outlined, color: Color(0xFF2E5AAC), size: 32),
+                                                      ),
+                                                    ),
+                                                    Positioned(
+                                                      top: 7,
+                                                      left: 7,
+                                                      child: Container(
+                                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                        decoration: BoxDecoration(
+                                                          color: const Color(0xFFEFF6FF),
+                                                          borderRadius: BorderRadius.circular(4),
+                                                        ),
+                                                        child: const Text(
+                                                          'UPCOMING',
+                                                          style: TextStyle(
+                                                            color: Color(0xFF2E5AAC),
+                                                            fontSize: 8.5,
+                                                            fontWeight: FontWeight.w600,
+                                                            letterSpacing: 0.3,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                          Padding(
+                                            padding: const EdgeInsets.fromLTRB(9, 7, 9, 8),
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  shirt.name,
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    color: Color(0xFF1E293B),
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  shirt.tag,
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    color: Color(0xFF64748B),
+                                                    fontSize: 10.5,
+                                                    fontWeight: FontWeight.w400,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
+                              ],
                       ),
                     ),
-                ],
-              ),
+                  ],
+                );
+              },
             ),
             ],
           ],

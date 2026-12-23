@@ -5,7 +5,7 @@ import 'package:provider/provider.dart';
 import '../providers/distributor_provider.dart';
 import '../utils/po_pdf_downloader.dart';
 import '../utils/status_master.dart';
-import '../widgets/redyon_header.dart';
+import '../widgets/redyon_sub_header.dart';
 import 'make_order_screen.dart';
 import 'order_detail_screen.dart';
 
@@ -1103,106 +1103,47 @@ class _ViewOrdersScreenState extends State<ViewOrdersScreen> {
       backgroundColor: const Color(0xFFF6F8FC),
       body: Column(
         children: [
-          RedyonHeader(
+          const RedyonSubHeader(
             title: 'Sales List',
             icon: Icons.description_outlined,
-            iconColor: const Color(0xFF1D4ED8),
-            iconBgColor: const Color(0xFFEFF6FF),
-            trailing: Stack(
-              alignment: Alignment.center,
-              children: [
-                IconButton(
-                  tooltip: 'Refresh Orders',
-                  onPressed: () => _loadOrders(reset: true),
-                  icon: const Icon(Icons.shopping_cart_outlined, color: Color(0xFF0F172A), size: 22),
-                ),
-                Positioned(
-                  right: 4,
-                  top: 4,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                    decoration: const BoxDecoration(color: Color(0xFF1D4ED8), shape: BoxShape.circle),
-                    constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
-                    alignment: Alignment.center,
-                    child: Text(
-                      '$_totalOrders',
-                      style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            iconColor: Color(0xFF1D4ED8),
+            iconBgColor: Color(0xFFEFF6FF),
           ),
-          // Search & Filter Bar (All/Pending/Completed moved inside Filter sheet!)
+          // Full-width Search Bar
           Container(
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
             decoration: const BoxDecoration(
               color: Colors.white,
               border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Container(
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                    ),
-                    child: TextField(
-                      controller: _searchController,
-                      onChanged: _onSearchChanged,
-                      style: const TextStyle(fontSize: 13),
-                      decoration: InputDecoration(
-                        hintText: 'Search by PO No., Partner Name...',
-                        hintStyle: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
-                        prefixIcon: const Icon(Icons.search_rounded, size: 19, color: Color(0xFF64748B)),
-                        suffixIcon: _searchQuery.isNotEmpty
-                            ? IconButton(
-                                icon: const Icon(Icons.clear_rounded, size: 17),
-                                onPressed: () {
-                                  _searchController.clear();
-                                  _onSearchChanged('');
-                                },
-                              )
-                            : null,
-                        border: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                      ),
-                    ),
-                  ),
+            child: Container(
+              height: 42,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: TextField(
+                controller: _searchController,
+                onChanged: _onSearchChanged,
+                style: const TextStyle(fontSize: 13),
+                decoration: InputDecoration(
+                  hintText: 'Search by PO No., Partner Name...',
+                  hintStyle: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
+                  prefixIcon: const Icon(Icons.search_rounded, size: 19, color: Color(0xFF64748B)),
+                  suffixIcon: _searchQuery.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.clear_rounded, size: 17),
+                          onPressed: () {
+                            _searchController.clear();
+                            _onSearchChanged('');
+                          },
+                        )
+                      : null,
+                  border: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
                 ),
-                const SizedBox(width: 8),
-                Stack(
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: _openFilterSheet,
-                      icon: const Icon(Icons.filter_alt_rounded, size: 18),
-                      label: const Text('Filter', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: _statusFilter != 'all' ? const Color(0xFF1D4ED8) : const Color(0xFF334155),
-                        backgroundColor: _statusFilter != 'all' ? const Color(0xFFEFF6FF) : Colors.white,
-                        side: BorderSide(
-                          color: _statusFilter != 'all' ? const Color(0xFF1D4ED8) : const Color(0xFFE2E8F0),
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                    ),
-                    if (_statusFilter != 'all')
-                      Positioned(
-                        right: 6,
-                        top: 6,
-                        child: Container(
-                          width: 7,
-                          height: 7,
-                          decoration: const BoxDecoration(color: Color(0xFF1D4ED8), shape: BoxShape.circle),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
+              ),
             ),
           ),
 

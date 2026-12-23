@@ -70,7 +70,7 @@ class DistributorPurchaseController extends Controller
             'items.*.clothing_item_id' => ['required', 'integer', 'exists:clothing_items,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
             'order_type' => ['nullable', 'in:ready,forward'],
-            'notes' => ['nullable', 'string', 'max:500'],
+            'notes' => ['nullable', 'string', 'max:5000'],
         ]);
 
         $user = $request->user();
@@ -155,7 +155,7 @@ class DistributorPurchaseController extends Controller
             'items' => ['required', 'array', 'min:1'],
             'items.*.clothing_item_id' => ['required', 'integer', 'exists:clothing_items,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
-            'notes' => ['nullable', 'string', 'max:500'],
+            'notes' => ['nullable', 'string', 'max:5000'],
         ]);
 
         $updated = DB::transaction(function () use ($validated, $purchase) {

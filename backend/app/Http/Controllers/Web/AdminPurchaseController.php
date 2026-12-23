@@ -249,7 +249,7 @@ class AdminPurchaseController extends Controller
     public function update(Request $request, DistributorPurchase $purchase): RedirectResponse
     {
         $validated = $request->validate([
-            'status' => ['required', 'in:pending,approved,dispatch,dispatched,delivered,cancelled,delayed,hold'],
+            'status' => ['required', 'in:pending,approved,packing,dispatch,dispatched,delivered,cancelled,delayed,hold'],
             'status_remark' => ['nullable', 'string', 'max:500', 'required_if:status,cancelled,delayed,hold'],
             'bill_number' => ['nullable', 'string', 'max:80'],
             'bill_photo' => ['nullable', 'image', 'max:4096'],
@@ -368,31 +368,12 @@ class AdminPurchaseController extends Controller
                 $billPhotoPath = $request->file('bill_photo')->store('purchases/bills', 'public');
             }
 
-            $isApprovedFlow = in_array($normalizedStatus, ['approved', 'dispatched', 'delivered'], true);
+            $isApprovedFlow = in_array($normalizedStatus, ['approved', 'packing', 'dispatched', 'delivered'], true);
             $stockCredited = (bool) $purchase->stock_credited;
 
             // Credit stock to distributor only when purchase order is Delivered
             if ($normalizedStatus === 'delivered' && ! $stockCredited) {
-                foreach ($freshItems as $li) {
-                    $stock = DistributorStock::firstOrCreate(
-                        ['distributor_id' => $purchase->distributor_id, 'clothing_item_id' => $li->clothing_item_id],
-                        ['quantity' => 0]
-                    );
-                    $stock->increment('quantity', $li->quantity);
-
-                    StockMovement::create([
-                        'clothing_item_id' => $li->clothing_item_id,
-                        'from_type' => 'admin',
-                        'from_id' => Auth::id(),
-                        'to_type' => 'distributor',
-                        'to_id' => $purchase->distributor_id,
-                        'quantity' => $li->quantity,
-                        'bill_number' => $validated['bill_number'] ?? $purchase->purchase_number,
-                        'bill_photo_path' => $billPhotoPath,
-                        'notes' => "Delivered Purchase {$purchase->purchase_number}",
-                        'created_by' => Auth::id(),
-                    ]);
-                }
+                $this->creditDeliveredPurchaseStock($purchase, $freshItems);
                 $stockCredited = true;
             }
 
@@ -443,13 +424,13 @@ class AdminPurchaseController extends Controller
     public function ship(Request $request, DistributorPurchase $purchase): RedirectResponse
     {
         $validated = $request->validate([
-            'status' => ['required', 'in:approved,dispatched,delivered,hold,delayed'],
+            'status' => ['required', 'in:pending,approved,packing,dispatched,delivered,hold,cancelled,delayed'],
             'courier_name' => ['nullable', 'string', 'max:120'],
             'lr_number' => ['nullable', 'string', 'max:120'],
             'shipping_address' => ['nullable', 'string', 'max:1000'],
             'expected_delivery_date' => ['nullable', 'date'],
             'shipping_charge' => ['nullable', 'numeric', 'min:0'],
-            'status_remark' => ['nullable', 'string', 'max:500', 'required_if:status,delayed,hold'],
+            'status_remark' => ['nullable', 'string', 'max:500', 'required_if:status,cancelled,delayed,hold'],
         ]);
 
         DB::transaction(function () use ($validated, $purchase) {
@@ -459,31 +440,12 @@ class AdminPurchaseController extends Controller
                 : (float) $purchase->shipping_charge;
             $grandTotal = max(0, round((float) $purchase->subtotal_amount - (float) $purchase->discount_amount + $shippingCharge, 2));
 
-            $isApprovedFlow = in_array($normalizedStatus, ['approved', 'dispatched', 'delivered'], true);
+            $isApprovedFlow = in_array($normalizedStatus, ['approved', 'packing', 'dispatched', 'delivered'], true);
             $stockCredited = (bool) $purchase->stock_credited;
 
             if ($normalizedStatus === 'delivered' && ! $stockCredited) {
                 $freshItems = $purchase->items()->with('clothingItem')->get();
-                foreach ($freshItems as $li) {
-                    $stock = DistributorStock::firstOrCreate(
-                        ['distributor_id' => $purchase->distributor_id, 'clothing_item_id' => $li->clothing_item_id],
-                        ['quantity' => 0]
-                    );
-                    $stock->increment('quantity', $li->quantity);
-
-                    StockMovement::create([
-                        'clothing_item_id' => $li->clothing_item_id,
-                        'from_type' => 'admin',
-                        'from_id' => Auth::id(),
-                        'to_type' => 'distributor',
-                        'to_id' => $purchase->distributor_id,
-                        'quantity' => $li->quantity,
-                        'bill_number' => $purchase->bill_number ?? $purchase->purchase_number,
-                        'bill_photo_path' => $purchase->bill_photo_path,
-                        'notes' => "Delivered Purchase {$purchase->purchase_number}",
-                        'created_by' => Auth::id(),
-                    ]);
-                }
+                $this->creditDeliveredPurchaseStock($purchase, $freshItems);
                 $stockCredited = true;
             }
 
@@ -573,5 +535,139 @@ class AdminPurchaseController extends Controller
         return Pdf::loadView('pdf.purchase_invoice', compact('purchase'))
             ->setPaper('a4', 'portrait')
             ->download("Purchase_{$purchase->purchase_number}.pdf");
+    }
+
+    /**
+     * Credit delivered purchase quantities and combo/size breakdown into distributor stock.
+     */
+    private function creditDeliveredPurchaseStock(DistributorPurchase $purchase, $freshItems): void
+    {
+        $breakdownLines = [];
+        $rawNotes = (string) ($purchase->notes ?? '');
+        if ($rawNotes !== '' && str_contains($rawNotes, '[Combo & Size Breakdown]')) {
+            $parts = explode('[Combo & Size Breakdown]', $rawNotes, 2);
+            foreach (preg_split('/\r\n|\r|\n/', trim($parts[1] ?? '')) as $rl) {
+                $rl = trim($rl);
+                if ($rl !== '' && str_starts_with($rl, '•')) {
+                    $breakdownLines[] = trim(ltrim(substr($rl, strlen('•'))));
+                }
+            }
+        }
+
+        foreach ($freshItems as $li) {
+            $stock = DistributorStock::firstOrCreate(
+                ['distributor_id' => $purchase->distributor_id, 'clothing_item_id' => $li->clothing_item_id],
+                ['quantity' => 0]
+            );
+            $stock->increment('quantity', $li->quantity);
+
+            $itemName = trim((string) ($li->clothingItem?->name ?? ''));
+            $pps = max(1, (int) ($li->clothingItem?->pieces_per_set ?? 1));
+            $existing = is_array($stock->stock_breakdown) ? $stock->stock_breakdown : [];
+
+            $matched = array_values(array_filter($breakdownLines, function ($line) use ($itemName) {
+                return $itemName !== '' && str_starts_with(strtolower($line), strtolower($itemName . ' |'));
+            }));
+
+            if (! empty($matched)) {
+                foreach ($matched as $bd) {
+                    $segs = array_values(array_filter(array_map('trim', explode('|', $bd)), fn ($s) => $s !== ''));
+                    if (count($segs) < 2) {
+                        continue;
+                    }
+                    $comboSeg = $segs[1] ?? 'Default';
+                    $sizeSeg = count($segs) > 3 ? implode(', ', array_slice($segs, 2, count($segs) - 3)) : '';
+
+                    $parsedSizes = [];
+                    $ratioDetails = is_array($li->clothingItem?->size_ratio_details)
+                        ? $li->clothingItem->size_ratio_details
+                        : [];
+                    if ($sizeSeg !== '') {
+                        foreach (explode(',', $sizeSeg) as $chunk) {
+                            if (preg_match('/^(.+?):\s*(\d+)\s*sets(?:\s*\((\d+)\s*pcs\))?/i', trim($chunk), $m)) {
+                                $szKey = trim($m[1]);
+                                $setsCount = (int) $m[2];
+                                $ratioPps = $pps;
+                                foreach ($ratioDetails as $rd) {
+                                    if (strtolower(trim((string) ($rd['size'] ?? ''))) === strtolower($szKey)) {
+                                        $ratioPps = max(1, (int) ($rd['pieces_per_set'] ?? $pps));
+                                        break;
+                                    }
+                                }
+                                $pcsCount = isset($m[3]) ? (int) $m[3] : ($setsCount * $ratioPps);
+                                if ($pcsCount > 0) {
+                                    $parsedSizes[$szKey] = ($parsedSizes[$szKey] ?? 0) + $pcsCount;
+                                }
+                            }
+                        }
+                    }
+
+                    $comboGroupName = trim((string) preg_replace('/\s*\(\d+\)\s*$/', '', $comboSeg));
+                    $variants = is_array($li->clothingItem?->color_variant_items)
+                        ? $li->clothingItem->color_variant_items
+                        : [];
+                    $comboColors = array_values(array_filter($variants, function ($v) use ($comboGroupName) {
+                        return $comboGroupName !== '' && strtolower((string) ($v['group'] ?? '')) === strtolower($comboGroupName);
+                    }));
+
+                    $targets = ! empty($comboColors)
+                        ? $comboColors
+                        : [['name' => $comboSeg, 'code' => '', 'image_url' => null]];
+                    $colorCount = max(1, count($targets));
+
+                    foreach ($targets as $cIdx => $cInfo) {
+                        $cName = (string) ($cInfo['name'] ?? $comboSeg);
+                        $cCode = (string) ($cInfo['code'] ?? '');
+                        $cImg = $cInfo['image_url'] ?? null;
+
+                        $colorSizes = [];
+                        foreach ($parsedSizes as $sz => $totalPcs) {
+                            $base = intdiv($totalPcs, $colorCount);
+                            $rem = $totalPcs % $colorCount;
+                            $share = $base + ($cIdx < $rem ? 1 : 0);
+                            if ($share > 0) {
+                                $colorSizes[$sz] = $share;
+                            }
+                        }
+
+                        $foundIdx = null;
+                        foreach ($existing as $idx => $ex) {
+                            if (strtolower((string) ($ex['color'] ?? $ex['combo'] ?? '')) === strtolower($cName)) {
+                                $foundIdx = $idx;
+                                break;
+                            }
+                        }
+                        if ($foundIdx !== null) {
+                            $prevSizes = is_array($existing[$foundIdx]['sizes'] ?? null) ? $existing[$foundIdx]['sizes'] : [];
+                            foreach ($colorSizes as $sz => $pcs) {
+                                $prevSizes[$sz] = (int) ($prevSizes[$sz] ?? 0) + $pcs;
+                            }
+                            $existing[$foundIdx]['sizes'] = $prevSizes;
+                            if ($cCode !== '') $existing[$foundIdx]['code'] = $cCode;
+                            if (! empty($cImg)) $existing[$foundIdx]['image_url'] = $cImg;
+                        } else {
+                            $existing[] = [
+                                'color' => $cName,
+                                'code' => $cCode,
+                                'image_url' => $cImg,
+                                'sizes' => $colorSizes,
+                            ];
+                        }
+                    }
+                }
+                $stock->update(['stock_breakdown' => $existing]);
+            }
+
+            StockMovement::create([
+                'clothing_item_id' => $li->clothing_item_id,
+                'from_type' => 'warehouse',
+                'from_id' => Auth::id(),
+                'to_type' => 'distributor',
+                'to_id' => $purchase->distributor_id,
+                'quantity' => $li->quantity,
+                'notes' => "Delivered Purchase {$purchase->purchase_number}",
+                'performed_by' => Auth::id() ?? \App\Models\User::value('id'),
+            ]);
+        }
     }
 }

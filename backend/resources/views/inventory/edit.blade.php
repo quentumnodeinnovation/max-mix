@@ -167,7 +167,7 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('inventory.products.update', $item) }}" enctype="multipart/form-data">
+    <form method="POST" action="{{ route('inventory.products.update', $item) }}" enctype="multipart/form-data" onsubmit="recalcSetMinQty()">
         @csrf
         @method('PUT')
 
@@ -180,45 +180,113 @@
                 </div>
                 <div class="orn-card-body">
                     <div class="orn-form-grid">
+                        <!-- 1. Item Type & Publish Status at the VERY TOP -->
+                        <div class="orn-span-3" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:14px;display:grid;grid-template-columns:repeat(auto-fit, minmax(190px, 1fr));gap:14px;">
+                            <div>
+                                <label class="orn-label">Item Type (Stock vs Forward) *</label>
+                                <select name="stock_type" id="stockTypeSelect" required class="form-control" style="width:100%;" onchange="toggleForwardFields()">
+                                    <option value="ready" {{ old('stock_type', $item->stock_type ?? 'ready') === 'ready' ? 'selected' : '' }}>Ready Stock Item</option>
+                                    <option value="forward" {{ old('stock_type', $item->stock_type ?? 'ready') === 'forward' ? 'selected' : '' }}>Forward Item (Order Without Stock)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="orn-label">Publish Status *</label>
+                                <select name="is_active" required class="form-control" style="width:100%;">
+                                    <option value="0" {{ old('is_active', $item->is_active ? '1' : '0') === '0' ? 'selected' : '' }}>Draft (Hidden in App)</option>
+                                    <option value="1" {{ old('is_active', $item->is_active ? '1' : '0') === '1' ? 'selected' : '' }}>Publish (Visible in App)</option>
+                                </select>
+                            </div>
+                            <div id="forwardDaysWrap" style="display:{{ old('stock_type', $item->stock_type ?? 'ready') === 'forward' ? 'block' : 'none' }};">
+                                <label class="orn-label">Forward Delivery Time (Days) *</label>
+                                <input type="number" name="forward_delivery_days" id="forwardDaysInput" min="1" max="365" value="{{ old('forward_delivery_days', $item->forward_delivery_days ?? 15) }}" placeholder="e.g. 15" class="form-control" style="width:100%;">
+                            </div>
+                            <div id="forwardStatusWrap" style="display:{{ old('stock_type', $item->stock_type ?? 'ready') === 'forward' ? 'block' : 'none' }};">
+                                <label class="orn-label">Forward Item Status *</label>
+                                <select name="forward_status" id="forwardStatusInput" class="form-control" style="width:100%;">
+                                    <option value="on_production" {{ old('forward_status', $item->forward_status ?? 'on_production') === 'on_production' ? 'selected' : '' }}>1. ON PRODUCTION</option>
+                                    <option value="on_packing" {{ old('forward_status', $item->forward_status ?? 'on_production') === 'on_packing' ? 'selected' : '' }}>2. ON PACKING</option>
+                                    <option value="dispatched" {{ old('forward_status', $item->forward_status ?? 'on_production') === 'dispatched' ? 'selected' : '' }}>3. DISPATCHED</option>
+                                    <option value="delivered" {{ old('forward_status', $item->forward_status ?? 'on_production') === 'delivered' ? 'selected' : '' }}>4. DELIVERED</option>
+                                </select>
+                            </div>
+                        </div>
+
                         <div class="orn-span-3">
                             <label class="orn-label">Product Name *</label>
                             <input type="text" name="name" value="{{ old('name', $item->name) }}" required class="form-control" style="width:100%;">
                         </div>
                         <div>
-                            <label class="orn-label">SKU *</label>
-                            <input type="text" name="sku" value="{{ old('sku', $item->sku) }}" required class="form-control" style="width:100%;">
+                            <label class="orn-label">SKU (Optional)</label>
+                            <input type="text" name="sku" value="{{ old('sku', $item->sku) }}" autocomplete="off" placeholder="Enter SKU or leave blank" class="form-control" style="width:100%;">
                         </div>
                         <div>
                             <label class="orn-label">Category *</label>
-                            <input type="text" name="category" value="{{ old('category', $item->category) }}" required class="form-control" style="width:100%;">
-                        </div>
-                        <div>
-                            <label class="orn-label">Size / Ratio *</label>
-                            <input type="text" name="size" value="{{ old('size', $item->size) }}" required class="form-control" style="width:100%;">
+                            <div style="display:flex; gap:6px; align-items:center;">
+                                <select name="category" id="productCategorySelect" required class="form-control" style="flex:1;">
+                                    <option value="">Select Category</option>
+                                    @foreach (($categories ?? []) as $cat)
+                                        <option value="{{ $cat }}" {{ old('category', $item->category) === $cat ? 'selected' : '' }}>{{ $cat }}</option>
+                                    @endforeach
+                                </select>
+                                <button type="button" class="btn btn-outline btn-sm" onclick="openQuickMasterModal('category')" title="Add New Category" style="height:38px; min-width:38px; font-size:16px; font-weight:700; padding:0;">+</button>
+                            </div>
                         </div>
                         <div>
                             <label class="orn-label">Style</label>
-                            <input type="text" name="style" value="{{ old('style', $item->style) }}" class="form-control" style="width:100%;">
+                            <div style="display:flex; gap:6px; align-items:center;">
+                                <select name="style" id="productStyleSelect" class="form-control" style="flex:1;">
+                                    <option value="">Select Style</option>
+                                    @foreach (($styles ?? []) as $st)
+                                        <option value="{{ $st }}" {{ old('style', $item->style) === $st ? 'selected' : '' }}>{{ $st }}</option>
+                                    @endforeach
+                                </select>
+                                <button type="button" class="btn btn-outline btn-sm" onclick="openQuickMasterModal('style')" title="Add New Style" style="height:38px; min-width:38px; font-size:16px; font-weight:700; padding:0;">+</button>
+                            </div>
                         </div>
                         <div>
                             <label class="orn-label">Fabric</label>
-                            <input type="text" name="fabric" value="{{ old('fabric', $item->fabric) }}" class="form-control" style="width:100%;">
+                            <div style="display:flex; gap:6px; align-items:center;">
+                                <select name="fabric" id="productFabricSelect" class="form-control" style="flex:1;">
+                                    <option value="">Select Fabric</option>
+                                    @foreach (($fabrics ?? []) as $fab)
+                                        <option value="{{ $fab }}" {{ old('fabric', $item->fabric) === $fab ? 'selected' : '' }}>{{ $fab }}</option>
+                                    @endforeach
+                                </select>
+                                <button type="button" class="btn btn-outline btn-sm" onclick="openQuickMasterModal('fabric')" title="Add New Fabric" style="height:38px; min-width:38px; font-size:16px; font-weight:700; padding:0;">+</button>
+                            </div>
                         </div>
                         <div>
                             <label class="orn-label">Fit</label>
-                            <input type="text" name="fit" value="{{ old('fit', $item->fit) }}" class="form-control" style="width:100%;">
+                            <div style="display:flex; gap:6px; align-items:center;">
+                                <select name="fit" id="productFitSelect" class="form-control" style="flex:1;">
+                                    <option value="">Select Fit</option>
+                                    @foreach (($fits ?? []) as $ft)
+                                        <option value="{{ $ft }}" {{ old('fit', $item->fit) === $ft ? 'selected' : '' }}>{{ $ft }}</option>
+                                    @endforeach
+                                </select>
+                                <button type="button" class="btn btn-outline btn-sm" onclick="openQuickMasterModal('fit')" title="Add New Fit" style="height:38px; min-width:38px; font-size:16px; font-weight:700; padding:0;">+</button>
+                            </div>
                         </div>
                         <div>
-                            <label class="orn-label">Available Colors (Comma-separated)</label>
-                            <input type="text" name="color" value="{{ old('color', $item->color) }}" placeholder="e.g. Sky Blue, Navy, Black" class="form-control" style="width:100%;">
+                            <label class="orn-label">Available Colors (Auto / Comma-separated)</label>
+                            <input type="text" name="color" id="availableColorsInput" value="{{ old('color', $item->color) }}" placeholder="e.g. Sky Blue, Navy, Black" class="form-control" style="width:100%;">
                         </div>
+                        @php
+                            $initMargin = ($item->wholesale_price > 0 && $item->mrp >= $item->wholesale_price)
+                                ? round((($item->mrp - $item->wholesale_price) / $item->wholesale_price) * 100, 2)
+                                : 0;
+                        @endphp
                         <div>
                             <label class="orn-label">Wholesale Price (₹) *</label>
-                            <input type="number" step="0.01" name="wholesale_price" value="{{ old('wholesale_price', $item->wholesale_price) }}" required class="form-control" style="width:100%;">
+                            <input type="number" step="0.01" name="wholesale_price" id="wholesalePriceInput" value="{{ old('wholesale_price', $item->wholesale_price) }}" required class="form-control" style="width:100%;">
                         </div>
                         <div>
-                            <label class="orn-label">MRP (₹) *</label>
-                            <input type="number" step="0.01" name="mrp" value="{{ old('mrp', $item->mrp) }}" required class="form-control" style="width:100%;">
+                            <label class="orn-label">Distributor Margin (%) *</label>
+                            <input type="number" step="0.01" min="0" id="distributorMarginInput" value="{{ old('margin_percent', $initMargin) }}" required class="form-control" style="width:100%;">
+                            <input type="hidden" name="mrp" id="calculatedMrpInput" value="{{ old('mrp', $item->mrp) }}">
+                            <div style="margin-top:5px; font-size:12px; font-weight:600; color:#15803D;">
+                                Final Price (with Margin): ₹<span id="calculatedMrpDisplay">{{ number_format((float) old('mrp', $item->mrp), 2, '.', '') }}</span>
+                            </div>
                         </div>
 
                         <div>
@@ -234,26 +302,75 @@
                             <input type="number" name="min_colors" min="1" value="{{ old('min_colors', $item->min_colors ?? 1) }}" class="form-control" style="width:100%;">
                         </div>
                         <div>
-                            <label class="orn-label">Minimum Qty (Buy + Step) *</label>
-                            <input type="number" name="min_qty" min="1" required value="{{ old('min_qty', $item->min_qty ?? 1) }}" class="form-control" style="width:100%;">
+                            <label class="orn-label">Total Stock (pcs) *</label>
+                            <input type="number" name="factory_stock" id="factoryStockInput" min="0" required readonly value="{{ old('factory_stock', $item->factory_stock ?? 0) }}" class="form-control" style="width:100%;background:#F1F5F9;cursor:not-allowed;font-weight:700;color:#0F172A;">
+                        </div>
+                        <div>
+                            <label class="orn-label">Show in App Home Page</label>
+                            <select name="show_on_home" class="form-control" style="width:100%;">
+                                <option value="0" {{ old('show_on_home', $item->show_on_home ? '1' : '0') === '0' ? 'selected' : '' }}>No</option>
+                                <option value="1" {{ old('show_on_home', $item->show_on_home ? '1' : '0') === '1' ? 'selected' : '' }}>Yes</option>
+                            </select>
                         </div>
 
-                        <div class="orn-span-3" style="border-top:1px solid #F1F5F9;padding-top:14px;margin-top:4px;display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:14px;">
-                            <div>
-                                <label class="orn-label">Item Type (Stock vs Forward) *</label>
-                                <select name="stock_type" required class="form-control" style="width:100%;">
-                                    <option value="ready" {{ old('stock_type', $item->stock_type ?? 'ready') === 'ready' ? 'selected' : '' }}>Stock Item (Purchased Stock Only)</option>
-                                    <option value="forward" {{ old('stock_type', $item->stock_type ?? 'ready') === 'forward' ? 'selected' : '' }}>Forward Item (Order Without Stock)</option>
-                                </select>
+                        <!-- Size Ratios & Set-wise Minimum Qty (Cloneable Single-Line Rows) -->
+                        @php
+                            $savedDetails = is_array($item->size_ratio_details) ? $item->size_ratio_details : [];
+                            $existingRatios = old('size_ratios');
+                            if (! is_array($existingRatios) || empty($existingRatios)) {
+                                if (! empty($savedDetails)) {
+                                    $existingRatios = array_map(fn ($d) => $d['size'] ?? '', $savedDetails);
+                                } else {
+                                    $existingRatios = is_array($item->size_ratios) && ! empty($item->size_ratios)
+                                        ? $item->size_ratios
+                                        : array_values(array_filter(array_map('trim', explode('|', (string) ($item->size ?? '')))));
+                                }
+                            }
+                            if (empty($existingRatios)) {
+                                $existingRatios = ['M L XL'];
+                            }
+                            $defaultPps = (int) old('pieces_per_set', $item->pieces_per_set ?? 6);
+                            $defaultMinQty = (int) old('min_qty', $item->min_qty ?? 1);
+                            $defaultSets = max(0, (int) floor(($item->factory_stock ?? 0) / max(1, $defaultPps)));
+                        @endphp
+                        <div class="orn-span-3" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:14px;">
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+                                <label class="orn-label" style="margin:0;">Size Ratios (Add 1 or more sets) *</label>
+                                <button type="button" onclick="addSizeRatioRow('')" class="btn btn-primary btn-sm" title="Clone / Add Size Ratio Row" style="height:30px;min-width:34px;font-size:16px;font-weight:700;padding:0 10px;line-height:1;">+</button>
                             </div>
-                            <div>
-                                <label class="orn-label">Factory Available Stock (pcs) *</label>
-                                <input type="number" name="factory_stock" min="0" required value="{{ old('factory_stock', $item->factory_stock ?? 100) }}" class="form-control" style="width:100%;">
+
+                            <div style="display:grid;grid-template-columns:minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 34px;gap:8px;margin-bottom:6px;">
+                                <label class="orn-label" style="font-size:11px;margin:0;">Size (e.g. XL M L)</label>
+                                <label class="orn-label" style="font-size:11px;margin:0;">Pieces per Set *</label>
+                                <label class="orn-label" style="font-size:11px;margin:0;">Minimum Qty *</label>
+                                <label class="orn-label" style="font-size:11px;margin:0;">Available Sets *</label>
+                                <span></span>
                             </div>
-                            <div>
-                                <label class="orn-label">Pieces per Set *</label>
-                                <input type="number" name="pieces_per_set" min="1" required value="{{ old('pieces_per_set', $item->pieces_per_set ?? 24) }}" class="form-control" style="width:100%;">
+
+                            <div id="sizeRatiosContainer" style="display:flex;flex-direction:column;gap:8px;">
+                                @foreach ($existingRatios as $rIdx => $ratioVal)
+                                    @php
+                                        $detailRow = $savedDetails[$rIdx] ?? null;
+                                        $rowPps = (int) old('row_pieces_per_set.' . $rIdx, $detailRow['pieces_per_set'] ?? $defaultPps);
+                                        $rowMin = (int) old('row_min_qty.' . $rIdx, $detailRow['min_qty'] ?? $defaultMinQty);
+                                        $rowSets = (int) old('available_sets.' . $rIdx, $detailRow['available_sets'] ?? ($rIdx === 0 ? $defaultSets : 0));
+                                    @endphp
+                                    <div class="size-ratio-row" style="display:grid;grid-template-columns:minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 34px;gap:8px;align-items:center;">
+                                        <input type="text" name="size_ratios[]" value="{{ $ratioVal }}" placeholder="e.g. XL M L" class="form-control size-ratio-input" oninput="recalcSetMinQty()">
+                                        <input type="number" min="1" name="row_pieces_per_set[]" value="{{ $rowPps }}" required class="form-control row-pps-input" oninput="onRowPpsChange(this)" onchange="onRowPpsChange(this)">
+                                        <input type="number" min="1" name="row_min_qty[]" value="{{ $rowMin }}" required class="form-control row-minqty-input" oninput="recalcSetMinQty()" onchange="recalcSetMinQty()">
+                                        <input type="number" min="0" name="available_sets[]" value="{{ $rowSets }}" required class="form-control row-avail-sets-input" oninput="recalcSetMinQty()" onchange="recalcSetMinQty()">
+                                        @if ($rIdx > 0)
+                                            <button type="button" onclick="removeSizeRatioRow(this)" class="btn btn-outline btn-sm" style="color:#DC2626;border-color:#FECACA;height:36px;min-width:34px;padding:0;">&times;</button>
+                                        @else
+                                            <span></span>
+                                        @endif
+                                    </div>
+                                @endforeach
                             </div>
+                            <input type="hidden" name="size" id="combinedSizeInput" value="{{ old('size', $item->size) }}">
+                            <input type="hidden" name="pieces_per_set" id="piecesPerSetInput" value="{{ $defaultPps }}">
+                            <input type="hidden" name="min_qty" id="minQtyInput" value="{{ $defaultMinQty }}">
                         </div>
                     </div>
 
@@ -329,6 +446,10 @@
                             </div>
                         @endif
                     </div>
+
+                    <hr style="border:none;border-top:1px solid #E2E8F0;margin:16px 0;">
+
+                    @include('inventory._color_variants_section', ['existingColorVariants' => is_array($item->color_variants) ? $item->color_variants : []])
                 </div>
             </div>
         </div>
@@ -398,6 +519,82 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
     }
+    recalcSetMinQty();
 });
+
+function toggleForwardFields() {
+    const isForward = document.getElementById('stockTypeSelect')?.value === 'forward';
+    const daysWrap = document.getElementById('forwardDaysWrap');
+    const statusWrap = document.getElementById('forwardStatusWrap');
+    if (daysWrap) daysWrap.style.display = isForward ? 'block' : 'none';
+    if (statusWrap) statusWrap.style.display = isForward ? 'block' : 'none';
+}
+
+function addSizeRatioRow(presetVal) {
+    const container = document.getElementById('sizeRatiosContainer');
+    const firstPps = container.querySelector('.row-pps-input')?.value || '6';
+    const firstMin = container.querySelector('.row-minqty-input')?.value || '1';
+    const firstSets = container.querySelector('.row-avail-sets-input')?.value || '50';
+    const row = document.createElement('div');
+    row.className = 'size-ratio-row';
+    row.style.cssText = 'display:grid;grid-template-columns:minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 34px;gap:8px;align-items:center;';
+    row.innerHTML =
+        '<input type="text" name="size_ratios[]" placeholder="e.g. XL M L" class="form-control size-ratio-input" oninput="recalcSetMinQty()">' +
+        '<input type="number" min="1" name="row_pieces_per_set[]" value="' + firstPps + '" required class="form-control row-pps-input" oninput="onRowPpsChange(this)" onchange="onRowPpsChange(this)">' +
+        '<input type="number" min="1" name="row_min_qty[]" value="' + firstMin + '" required class="form-control row-minqty-input" oninput="recalcSetMinQty()" onchange="recalcSetMinQty()">' +
+        '<input type="number" min="0" name="available_sets[]" value="' + firstSets + '" required class="form-control row-avail-sets-input" oninput="recalcSetMinQty()" onchange="recalcSetMinQty()">' +
+        '<button type="button" onclick="removeSizeRatioRow(this)" class="btn btn-outline btn-sm" style="color:#DC2626;border-color:#FECACA;height:36px;min-width:34px;padding:0;">&times;</button>';
+    row.querySelector('.size-ratio-input').value = presetVal || '';
+    container.appendChild(row);
+    recalcSetMinQty();
+}
+
+function onRowPpsChange(ppsInput) {
+    recalcSetMinQty();
+}
+
+function removeSizeRatioRow(btn) {
+    const container = document.getElementById('sizeRatiosContainer');
+    if (container.querySelectorAll('.size-ratio-row').length > 1) {
+        btn.closest('.size-ratio-row').remove();
+        recalcSetMinQty();
+    }
+}
+
+function recalcSetMinQty() {
+    const rows = Array.from(document.querySelectorAll('#sizeRatiosContainer .size-ratio-row'));
+    const validSizes = [];
+    let maxMinQty = 1;
+    let firstPps = 6;
+    let totalStock = 0;
+
+    rows.forEach((row, idx) => {
+        const sz = (row.querySelector('.size-ratio-input')?.value || '').trim();
+        const pps = Math.max(1, parseInt(row.querySelector('.row-pps-input')?.value || '1', 10));
+        const setsInput = row.querySelector('.row-avail-sets-input');
+        const minInput = row.querySelector('.row-minqty-input');
+        const sets = Math.max(0, parseInt(setsInput?.value || '0', 10));
+        if (minInput && sets > 0) {
+            minInput.max = String(sets);
+            if (parseInt(minInput.value || '1', 10) > sets) {
+                minInput.value = String(sets);
+            }
+        } else if (minInput) {
+            minInput.removeAttribute('max');
+        }
+        const mq = Math.max(1, parseInt(minInput?.value || '1', 10));
+        if (idx === 0) firstPps = pps;
+        if (sz) validSizes.push(sz);
+        if (mq > maxMinQty) maxMinQty = mq;
+        totalStock += pps * sets;
+    });
+
+    document.getElementById('piecesPerSetInput').value = firstPps;
+    document.getElementById('minQtyInput').value = maxMinQty;
+    document.getElementById('combinedSizeInput').value = validSizes.join(' | ') || 'M L XL';
+    const stockEl = document.getElementById('factoryStockInput');
+    if (stockEl) stockEl.value = totalStock;
+}
 </script>
+@include('inventory._quick_master_modal')
 @endsection

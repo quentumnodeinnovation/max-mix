@@ -27,8 +27,8 @@
             <!-- Master Main Menu (right below Dashboard, above Distributor Management) -->
             <div class="nav-group">
                 <div class="nav-group-label">Master</div>
-                <div class="nav-item-dropdown {{ request()->routeIs('master.*') ? 'open' : '' }}" id="masterNavDropdown">
-                    <button type="button" class="nav-dropdown-btn {{ request()->routeIs('master.*') ? 'active-parent' : '' }}" onclick="toggleNavDropdown('masterNavDropdown')" aria-expanded="{{ request()->routeIs('master.*') ? 'true' : 'false' }}">
+                <div class="nav-item-dropdown {{ request()->routeIs('master.statuses.*') ? 'open' : '' }}" id="masterNavDropdown">
+                    <button type="button" class="nav-dropdown-btn {{ request()->routeIs('master.statuses.*') ? 'active-parent' : '' }}" onclick="toggleNavDropdown('masterNavDropdown')" aria-expanded="{{ request()->routeIs('master.statuses.*') ? 'true' : 'false' }}">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <rect x="3" y="3" width="18" height="18" rx="2"/>
                             <path d="M9 9h6"/>
@@ -58,6 +58,43 @@
                                 <a href="{{ route('master.statuses.index', ['module' => 'exchange']) }}" class="nav-sublink {{ request()->routeIs('master.statuses.*') && request('module') === 'exchange' ? 'active' : '' }}">
                                     <span class="sublink-dot" style="background:#7B1FA2;"></span>
                                     <span class="nav-label">Exchange Statuses</span>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Product Master Main Menu -->
+                <div class="nav-item-dropdown {{ request()->routeIs('master.categories.*') || request()->routeIs('master.styles.*') || request()->routeIs('master.fabrics.*') || request()->routeIs('master.fits.*') ? 'open' : '' }}" id="productMasterNavDropdown" style="margin-top:4px;">
+                    <button type="button" class="nav-dropdown-btn {{ request()->routeIs('master.categories.*') || request()->routeIs('master.styles.*') || request()->routeIs('master.fabrics.*') || request()->routeIs('master.fits.*') ? 'active-parent' : '' }}" onclick="toggleNavDropdown('productMasterNavDropdown')" aria-expanded="{{ request()->routeIs('master.categories.*') || request()->routeIs('master.styles.*') || request()->routeIs('master.fabrics.*') || request()->routeIs('master.fits.*') ? 'true' : 'false' }}">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+                            <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+                            <line x1="12" y1="22.08" x2="12" y2="12"/>
+                        </svg>
+                        <span class="nav-label">Product Master</span>
+                        <svg class="dropdown-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="6 9 12 15 18 9"/>
+                        </svg>
+                    </button>
+                    <div class="nav-submenu-wrapper">
+                        <div class="nav-submenu-content">
+                            <div class="nav-submenu">
+                                <a href="{{ route('master.categories.index') }}" class="nav-sublink {{ request()->routeIs('master.categories.*') ? 'active' : '' }}">
+                                    <span class="sublink-dot" style="background:#2563EB;"></span>
+                                    <span class="nav-label">Category</span>
+                                </a>
+                                <a href="{{ route('master.styles.index') }}" class="nav-sublink {{ request()->routeIs('master.styles.*') ? 'active' : '' }}">
+                                    <span class="sublink-dot" style="background:#059669;"></span>
+                                    <span class="nav-label">Style</span>
+                                </a>
+                                <a href="{{ route('master.fabrics.index') }}" class="nav-sublink {{ request()->routeIs('master.fabrics.*') ? 'active' : '' }}">
+                                    <span class="sublink-dot" style="background:#D97706;"></span>
+                                    <span class="nav-label">Fabric</span>
+                                </a>
+                                <a href="{{ route('master.fits.index') }}" class="nav-sublink {{ request()->routeIs('master.fits.*') ? 'active' : '' }}">
+                                    <span class="sublink-dot" style="background:#7C3AED;"></span>
+                                    <span class="nav-label">Fit</span>
                                 </a>
                             </div>
                         </div>

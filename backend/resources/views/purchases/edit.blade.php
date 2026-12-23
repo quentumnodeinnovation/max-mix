@@ -100,7 +100,7 @@
                     <div>
                         <label style="font-size:12px;font-weight:600;color:#475569;">Status</label>
                         <select name="status" id="purchaseStatusSelect" class="form-control" style="width:100%;margin-top:4px;" onchange="togglePurchaseRemark()">
-                            @foreach (['pending', 'approved', 'dispatched', 'delivered', 'cancelled', 'delayed', 'hold'] as $st)
+                            @foreach (['pending', 'approved', 'packing', 'dispatched', 'delivered', 'hold', 'cancelled'] as $st)
                                 <option value="{{ $st }}" {{ $curSt === $st ? 'selected' : '' }}>{{ ucfirst($st) }}</option>
                             @endforeach
                         </select>
@@ -256,10 +256,27 @@
                         </tr>
                     </thead>
                     <tbody id="purchaseItemsTbody">
+                        @php
+                            $comboBreakdownLines = [];
+                            if (! empty($purchase->notes) && str_contains($purchase->notes, '[Combo & Size Breakdown]')) {
+                                $parts = explode('[Combo & Size Breakdown]', $purchase->notes, 2);
+                                $rawLines = preg_split('/\r\n|\r|\n/', trim($parts[1] ?? ''));
+                                foreach ($rawLines as $rl) {
+                                    $rl = trim($rl);
+                                    if ($rl !== '' && str_starts_with($rl, '•')) {
+                                        $comboBreakdownLines[] = ltrim(substr($rl, strlen('•')));
+                                    }
+                                }
+                            }
+                        @endphp
                         @foreach ($purchase->items as $li)
                             @php
                                 $imgUrl = $li->clothingItem?->image_url;
                                 $itemStock = (int) ($li->clothingItem?->factory_stock ?? 0);
+                                $itemName = trim((string) ($li->clothingItem?->name ?? 'Item'));
+                                $matchedBreakdowns = array_values(array_filter($comboBreakdownLines, function ($line) use ($itemName) {
+                                    return $itemName !== '' && str_starts_with(strtolower($line), strtolower($itemName . ' |'));
+                                }));
                             @endphp
                             <tr data-item-row-id="{{ $li->id }}" style="border-bottom:1px solid #F1F5F9;">
                                 <td style="padding:10px;">
@@ -282,6 +299,30 @@
                                             <span style="display:inline-block;margin-top:3px;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:{{ $itemStock > 0 ? '#ECFDF5' : '#FEF2F2' }};color:{{ $itemStock > 0 ? '#16A34A' : '#DC2626' }};">
                                                 Stock: {{ $itemStock }} pcs
                                             </span>
+                                            @if (! empty($matchedBreakdowns))
+                                                <div style="margin-top:6px;display:flex;flex-direction:column;gap:5px;">
+                                                    @foreach ($matchedBreakdowns as $bd)
+                                                        @php
+                                                            $bdText = trim((string) preg_replace('/^' . preg_quote($itemName, '/') . '\s*\|\s*/i', '', $bd));
+                                                            $segs = array_values(array_filter(array_map('trim', explode('|', $bdText)), fn ($s) => $s !== ''));
+                                                            $comboSeg = $segs[0] ?? '';
+                                                            $totalSeg = count($segs) > 1 ? $segs[count($segs) - 1] : '';
+                                                            $sizeSeg = count($segs) > 2 ? implode(' • ', array_slice($segs, 1, count($segs) - 2)) : '';
+                                                        @endphp
+                                                        <div style="font-size:11px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;padding:6px 9px;">
+                                                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                                                                <span style="font-weight:700;color:#059669;background:#ECFDF5;padding:1px 7px;border-radius:999px;">{{ $comboSeg }}</span>
+                                                                @if ($totalSeg !== '')
+                                                                    <span style="font-weight:800;color:#1D4ED8;">{{ $totalSeg }}</span>
+                                                                @endif
+                                                            </div>
+                                                            @if ($sizeSeg !== '')
+                                                                <div style="margin-top:4px;font-weight:600;color:#334155;">{{ $sizeSeg }}</div>
+                                                            @endif
+                                                        </div>
+                                                    @endforeach
+                                                </div>
+                                            @endif
                                         </div>
                                     </div>
                                 </td>

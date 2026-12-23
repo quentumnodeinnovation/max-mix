@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/distributor_models.dart';
 import '../providers/distributor_provider.dart';
+import '../services/distributor_api_service.dart';
+import '../widgets/redyon_sub_header.dart';
 import 'gps_navigate_screen.dart';
 import 'market_plan_screen.dart';
 
@@ -67,60 +69,11 @@ class _MarketVisitHubScreenState extends State<MarketVisitHubScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Clean Market Visit Toolbar (Flush with Header, with Back Icon)
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeOut,
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(10, 6, 16, 12),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(bottom: Radius.circular(18)),
-                border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  IconButton(
-                    onPressed: widget.onBack ??
-                        () {
-                          if (Navigator.of(context).canPop()) {
-                            Navigator.of(context).pop();
-                          }
-                        },
-                    icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF334155), size: 18),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                  ),
-                  const SizedBox(width: 4),
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEFF6FF),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Icons.location_on_outlined,
-                      color: Color(0xFF2E5AAC),
-                      size: 21,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  const Expanded(
-                    child: Text(
-                      'Market Visit',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 16.5,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF1E293B),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+            // Clean Market Visit Toolbar (with Back Icon)
+            RedyonSubHeader(
+              title: 'Market Visit',
+              icon: Icons.location_on_outlined,
+              onBack: widget.onBack,
             ),
 
             Padding(
@@ -623,33 +576,133 @@ class VisitHistoryScreen extends StatefulWidget {
 class _VisitHistoryScreenState extends State<VisitHistoryScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final TextEditingController _searchController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
 
   String _searchQuery = '';
   String _statusFilter = 'all'; // 'all', 'pending', 'approved', 'rejected', 'cancelled'
-  String _dateFilter = 'all'; // 'all', 'today', 'yesterday', 'this_month', 'custom'
-  DateTime? _customSelectedDate;
+  DateTime? _fromDate;
+  DateTime? _toDate;
   String _areaFilter = 'all'; // 'all', 'green', 'yellow'
   bool _isFiltering = false;
+  bool _isFetchingServer = false;
+  bool _isLoadingMore = false;
+  bool _hasMore = false;
+  int _currentPage = 1;
+  List<AgentModel>? _serverVisits;
+  int _fetchSeq = 0;
   Timer? _filterSkeletonTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _fetchVisitsFromServer();
+    });
+  }
 
   @override
   void dispose() {
     _filterSkeletonTimer?.cancel();
+    _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    if (pos.pixels >= pos.maxScrollExtent - 160 &&
+        !_isFetchingServer &&
+        !_isLoadingMore &&
+        _hasMore) {
+      _loadMoreVisits();
+    }
+  }
+
+  Future<void> _fetchVisitsFromServer() async {
+    final seq = ++_fetchSeq;
+    setState(() {
+      _isFetchingServer = true;
+      _currentPage = 1;
+      _hasMore = false;
+      _isLoadingMore = false;
+    });
+    try {
+      final res = await DistributorApiService().getAgentsPaginated(
+        page: 1,
+        perPage: 20,
+        status: _statusFilter,
+        fromDate: _fromDate,
+        toDate: _toDate,
+        area: _areaFilter,
+        search: _searchQuery,
+        visitOnly: true,
+      );
+      if (mounted && seq == _fetchSeq) {
+        setState(() {
+          _serverVisits = res.items;
+          _hasMore = res.hasMore;
+          _currentPage = 1;
+          _isFetchingServer = false;
+        });
+      }
+    } catch (_) {
+      if (mounted && seq == _fetchSeq) {
+        setState(() => _isFetchingServer = false);
+      }
+    }
+  }
+
+  Future<void> _loadMoreVisits() async {
+    if (_isLoadingMore || !_hasMore) return;
+    final seq = _fetchSeq;
+    final nextPage = _currentPage + 1;
+    setState(() => _isLoadingMore = true);
+    try {
+      final res = await DistributorApiService().getAgentsPaginated(
+        page: nextPage,
+        perPage: 20,
+        status: _statusFilter,
+        fromDate: _fromDate,
+        toDate: _toDate,
+        area: _areaFilter,
+        search: _searchQuery,
+        visitOnly: true,
+      );
+      if (mounted && seq == _fetchSeq) {
+        setState(() {
+          final current = _serverVisits ?? [];
+          final existingIds = current.map((e) => e.id).toSet();
+          final appended = res.items.where((e) => !existingIds.contains(e.id)).toList();
+          _serverVisits = [...current, ...appended];
+          _currentPage = nextPage;
+          _hasMore = res.hasMore;
+          _isLoadingMore = false;
+        });
+      }
+    } catch (_) {
+      if (mounted && seq == _fetchSeq) {
+        setState(() => _isLoadingMore = false);
+      }
+    }
   }
 
   void _triggerFilterSkeleton() {
     _filterSkeletonTimer?.cancel();
     setState(() => _isFiltering = true);
-    _filterSkeletonTimer = Timer(const Duration(milliseconds: 260), () {
-      if (mounted) setState(() => _isFiltering = false);
+    _filterSkeletonTimer = Timer(const Duration(milliseconds: 280), () {
+      if (mounted) {
+        setState(() => _isFiltering = false);
+        _fetchVisitsFromServer();
+      }
     });
   }
 
   bool get _hasActiveFilters =>
       _statusFilter != 'all' ||
-      _dateFilter != 'all' ||
+      _fromDate != null ||
+      _toDate != null ||
       _areaFilter != 'all' ||
       _searchQuery.isNotEmpty;
 
@@ -658,35 +711,31 @@ class _VisitHistoryScreenState extends State<VisitHistoryScreen> {
       _searchController.clear();
       _searchQuery = '';
       _statusFilter = 'all';
-      _dateFilter = 'all';
-      _customSelectedDate = null;
+      _fromDate = null;
+      _toDate = null;
       _areaFilter = 'all';
     });
+    _fetchVisitsFromServer();
   }
 
   bool _matchesDate(DateTime? createdAt) {
-    if (_dateFilter == 'all') return true;
+    if (_fromDate == null && _toDate == null) return true;
     if (createdAt == null) return false;
     final visitDate = createdAt.toLocal();
-    final now = DateTime.now();
 
-    if (_dateFilter == 'today') {
-      return visitDate.year == now.year &&
-          visitDate.month == now.month &&
-          visitDate.day == now.day;
-    } else if (_dateFilter == 'yesterday') {
-      final y = now.subtract(const Duration(days: 1));
-      return visitDate.year == y.year &&
-          visitDate.month == y.month &&
-          visitDate.day == y.day;
-    } else if (_dateFilter == 'this_month') {
-      return visitDate.year == now.year && visitDate.month == now.month;
-    } else if (_dateFilter == 'custom' && _customSelectedDate != null) {
-      return visitDate.year == _customSelectedDate!.year &&
-          visitDate.month == _customSelectedDate!.month &&
-          visitDate.day == _customSelectedDate!.day;
+    if (_fromDate != null && _toDate == null) {
+      return visitDate.year == _fromDate!.year &&
+          visitDate.month == _fromDate!.month &&
+          visitDate.day == _fromDate!.day;
     }
-    return true;
+    if (_fromDate == null && _toDate != null) {
+      return visitDate.year == _toDate!.year &&
+          visitDate.month == _toDate!.month &&
+          visitDate.day == _toDate!.day;
+    }
+    final start = DateTime(_fromDate!.year, _fromDate!.month, _fromDate!.day);
+    final end = DateTime(_toDate!.year, _toDate!.month, _toDate!.day, 23, 59, 59);
+    return !visitDate.isBefore(start) && !visitDate.isAfter(end);
   }
 
   String _formatVisitNo(AgentModel visit) {
@@ -745,146 +794,40 @@ class _VisitHistoryScreenState extends State<VisitHistoryScreen> {
     );
   }
 
-  Future<void> _pickCustomDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _customSelectedDate ?? DateTime.now(),
-      firstDate: DateTime(2020),
-      lastDate: DateTime.now().add(const Duration(days: 1)),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: Color(0xFF0F172A),
-              onPrimary: Colors.white,
-              onSurface: Color(0xFF0F172A),
-            ),
-          ),
-          child: child!,
-        );
-      },
-    );
-    if (picked != null) {
-      setState(() {
-        _dateFilter = 'custom';
-        _customSelectedDate = picked;
-      });
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<DistributorProvider>();
     final allVisits = provider.visitOnlyShops;
-
-    final filteredVisits = allVisits.where((v) {
-      return _matchesStatus(v) && _matchesDate(v.createdAt) && _matchesArea(v) && _matchesSearch(v);
-    }).toList();
+    final filteredVisits = _serverVisits ??
+        allVisits.where((v) {
+          return _matchesStatus(v) && _matchesDate(v.createdAt) && _matchesArea(v) && _matchesSearch(v);
+        }).toList();
 
     return Scaffold(
       key: _scaffoldKey,
       backgroundColor: const Color(0xFFF8FAFC),
       body: RefreshIndicator(
-        onRefresh: provider.refreshAll,
+        onRefresh: () async {
+          await Future.wait([
+            provider.refreshAll(),
+            _fetchVisitsFromServer(),
+          ]);
+        },
         child: Column(
           children: [
-            // Same REDYON Header across the entire app (redyon + Headphone + User icon)
-            Container(
-              width: double.infinity,
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                border: Border(bottom: BorderSide(color: Color(0xFFF1F5F9), width: 1)),
-              ),
-              child: SafeArea(
-                bottom: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      const Expanded(
-                        child: Text(
-                          'redyon',
-                          style: TextStyle(
-                            color: Color(0xFF1E293B),
-                            fontSize: 21,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.4,
-                            height: 1.05,
-                          ),
-                        ),
-                      ),
-                      Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
-                        ),
-                        child: const Icon(Icons.headset_mic_outlined, color: Color(0xFF334155), size: 19),
-                      ),
-                      const SizedBox(width: 10),
-                      Container(
-                        width: 34,
-                        height: 34,
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Color(0xFF334155),
-                        ),
-                        child: const Icon(Icons.person_rounded, color: Colors.white, size: 20),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+            // Sub Header matching all Visit screens
+            const RedyonSubHeader(
+              title: 'See Your Visit',
+              icon: Icons.fact_check_outlined,
+              iconColor: Color(0xFF059669),
+              iconBgColor: Color(0xFFECFDF5),
             ),
 
-            // Flush See Your Visit Toolbar with Back Icon
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(10, 6, 16, 12),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(bottom: Radius.circular(18)),
-                border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
-              ),
+            // Search + Filter Bar
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
               child: Column(
                 children: [
-                  Row(
-                    children: [
-                      IconButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF334155), size: 18),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                      ),
-                      const SizedBox(width: 4),
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFECFDF5),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(Icons.fact_check_outlined, color: Color(0xFF059669), size: 20),
-                      ),
-                      const SizedBox(width: 10),
-                      const Expanded(
-                        child: Text(
-                          'See Your Visit',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 16.5,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF1E293B),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 6),
                     child: Container(
@@ -966,22 +909,31 @@ class _VisitHistoryScreenState extends State<VisitHistoryScreen> {
                             if (_statusFilter != 'all')
                               _buildActivePill(
                                 label: 'Status: ${_statusFilter.toUpperCase()}',
-                                onRemove: () => setState(() => _statusFilter = 'all'),
+                                onRemove: () {
+                                  setState(() => _statusFilter = 'all');
+                                  _fetchVisitsFromServer();
+                                },
                               ),
-                            if (_dateFilter != 'all')
+                            if (_fromDate != null || _toDate != null)
                               _buildActivePill(
-                                label: _dateFilter == 'custom' && _customSelectedDate != null
-                                    ? 'Date: ${_formatDateOnly(_customSelectedDate)}'
-                                    : 'Date: ${_dateFilter.replaceAll('_', ' ').toUpperCase()}',
-                                onRemove: () => setState(() {
-                                  _dateFilter = 'all';
-                                  _customSelectedDate = null;
-                                }),
+                                label: (_fromDate != null && _toDate != null)
+                                    ? 'Range: ${_formatDateOnly(_fromDate)} - ${_formatDateOnly(_toDate)}'
+                                    : 'Date: ${_formatDateOnly(_fromDate ?? _toDate)}',
+                                onRemove: () {
+                                  setState(() {
+                                    _fromDate = null;
+                                    _toDate = null;
+                                  });
+                                  _fetchVisitsFromServer();
+                                },
                               ),
                             if (_areaFilter != 'all')
                               _buildActivePill(
                                 label: _areaFilter == 'green' ? '🟢 In Area' : '🟡 Out of Area',
-                                onRemove: () => setState(() => _areaFilter = 'all'),
+                                onRemove: () {
+                                  setState(() => _areaFilter = 'all');
+                                  _fetchVisitsFromServer();
+                                },
                               ),
                             if (_searchQuery.isNotEmpty)
                               _buildActivePill(
@@ -989,6 +941,7 @@ class _VisitHistoryScreenState extends State<VisitHistoryScreen> {
                                 onRemove: () {
                                   _searchController.clear();
                                   setState(() => _searchQuery = '');
+                                  _fetchVisitsFromServer();
                                 },
                               ),
                             TextButton(
@@ -1011,9 +964,9 @@ class _VisitHistoryScreenState extends State<VisitHistoryScreen> {
 
             const SizedBox(height: 8),
 
-            // Visit List Cards (with Skeleton Loader while loading or filtering)
+            // Visit List Cards (with Skeleton Loader while loading from DB or filtering)
             Expanded(
-              child: ((provider.isLoading && allVisits.isEmpty) || _isFiltering)
+              child: (_isFetchingServer || _isFiltering || (provider.isLoading && allVisits.isEmpty))
                   ? const _VisitHistorySkeletonList()
                   : (filteredVisits.isEmpty
                   ? Center(
@@ -1056,9 +1009,17 @@ class _VisitHistoryScreenState extends State<VisitHistoryScreen> {
                       ),
                     )
                   : ListView.builder(
+                      controller: _scrollController,
+                      physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                      itemCount: filteredVisits.length,
+                      itemCount: filteredVisits.length + (_isLoadingMore ? 1 : 0),
                       itemBuilder: (context, index) {
+                        if (index >= filteredVisits.length) {
+                          return const _VisitHistorySkeletonList(
+                            itemCount: 2,
+                            embedded: true,
+                          );
+                        }
                         final visit = filteredVisits[index];
                         return _buildVisitCard(visit);
                       },
@@ -1351,6 +1312,34 @@ class _VisitHistoryScreenState extends State<VisitHistoryScreen> {
     );
   }
 
+  Future<void> _pickSingleRangeDate({required bool isFrom}) async {
+    final now = DateTime.now();
+    final initial = isFrom
+        ? (_fromDate ?? _toDate ?? now)
+        : (_toDate ?? _fromDate ?? now);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial.isAfter(now) ? now : initial,
+      firstDate: DateTime(now.year - 2),
+      lastDate: now,
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        if (isFrom) {
+          _fromDate = picked;
+          if (_toDate != null && _toDate!.isBefore(picked)) {
+            _toDate = picked;
+          }
+        } else {
+          _toDate = picked;
+          if (_fromDate != null && picked.isBefore(_fromDate!)) {
+            _fromDate = picked;
+          }
+        }
+      });
+    }
+  }
+
   // Bottom Filter Sheet (Slide-Up Panel)
   void _openFilterSheet(BuildContext context) {
     showModalBottomSheet(
@@ -1362,6 +1351,11 @@ class _VisitHistoryScreenState extends State<VisitHistoryScreen> {
         reverseDuration: const Duration(milliseconds: 250),
       ),
       builder: (sheetCtx) {
+        DateTime? draftFromDate = _fromDate;
+        DateTime? draftToDate = _toDate;
+        String draftStatus = _statusFilter;
+        String draftArea = _areaFilter;
+
         return StatefulBuilder(
           builder: (sheetCtx, setSheetState) {
             return Container(
@@ -1418,99 +1412,169 @@ class _VisitHistoryScreenState extends State<VisitHistoryScreen> {
                         shrinkWrap: true,
                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                         children: [
-                          // 1. Status Filter
+                          // 1. Date Range (Top)
+                          const Text(
+                            'DATE RANGE',
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF64748B), letterSpacing: 0.8),
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: InkWell(
+                                  onTap: () async {
+                                    final now = DateTime.now();
+                                    final initial = draftFromDate ?? draftToDate ?? now;
+                                    final picked = await showDatePicker(
+                                      context: sheetCtx,
+                                      initialDate: initial.isAfter(now) ? now : initial,
+                                      firstDate: DateTime(now.year - 2),
+                                      lastDate: now,
+                                    );
+                                    if (picked != null) {
+                                      setSheetState(() {
+                                        draftFromDate = picked;
+                                        if (draftToDate != null && draftToDate!.isBefore(picked)) {
+                                          draftToDate = picked;
+                                        }
+                                      });
+                                    }
+                                  },
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF8FAFC),
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: draftFromDate != null ? const Color(0xFF2563EB) : const Color(0xFFE2E8F0),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        const Icon(Icons.calendar_today_rounded, size: 15, color: Color(0xFF64748B)),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            draftFromDate != null ? _formatDateOnly(draftFromDate) : 'From Date',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: draftFromDate != null ? FontWeight.w600 : FontWeight.w400,
+                                              color: draftFromDate != null ? const Color(0xFF1E293B) : const Color(0xFF94A3B8),
+                                            ),
+                                          ),
+                                        ),
+                                        if (draftFromDate != null)
+                                          GestureDetector(
+                                            onTap: () => setSheetState(() => draftFromDate = null),
+                                            child: const Icon(Icons.close_rounded, size: 16, color: Color(0xFF64748B)),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: InkWell(
+                                  onTap: () async {
+                                    final now = DateTime.now();
+                                    final initial = draftToDate ?? draftFromDate ?? now;
+                                    final picked = await showDatePicker(
+                                      context: sheetCtx,
+                                      initialDate: initial.isAfter(now) ? now : initial,
+                                      firstDate: DateTime(now.year - 2),
+                                      lastDate: now,
+                                    );
+                                    if (picked != null) {
+                                      setSheetState(() {
+                                        draftToDate = picked;
+                                        if (draftFromDate != null && picked.isBefore(draftFromDate!)) {
+                                          draftFromDate = picked;
+                                        }
+                                      });
+                                    }
+                                  },
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF8FAFC),
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: draftToDate != null ? const Color(0xFF2563EB) : const Color(0xFFE2E8F0),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        const Icon(Icons.calendar_today_rounded, size: 15, color: Color(0xFF64748B)),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            draftToDate != null ? _formatDateOnly(draftToDate) : 'To Date',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: draftToDate != null ? FontWeight.w600 : FontWeight.w400,
+                                              color: draftToDate != null ? const Color(0xFF1E293B) : const Color(0xFF94A3B8),
+                                            ),
+                                          ),
+                                        ),
+                                        if (draftToDate != null)
+                                          GestureDetector(
+                                            onTap: () => setSheetState(() => draftToDate = null),
+                                            child: const Icon(Icons.close_rounded, size: 16, color: Color(0xFF64748B)),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+
+                          const SizedBox(height: 18),
+
+                          // 2. Visit Status Dropdown
                           const Text(
                             'VISIT STATUS',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF64748B), letterSpacing: 0.8),
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF64748B), letterSpacing: 0.8),
                           ),
                           const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              _buildDrawerChoiceChip('approved', '🟢 Approved Visit', _statusFilter == 'approved', () {
-                                setState(() => _statusFilter = 'approved');
-                                setSheetState(() {});
-                              }),
-                              _buildDrawerChoiceChip('pending', '🟡 Conflict Visit', _statusFilter == 'pending', () {
-                                setState(() => _statusFilter = 'pending');
-                                setSheetState(() {});
-                              }),
+                          _buildCleanDropdownField(
+                            value: draftStatus,
+                            options: const [
+                              ('all', 'All Visits'),
+                              ('approved', 'Approved Visit'),
+                              ('pending', 'Conflict Visit'),
+                              ('rejected', 'Rejected / Excluded'),
                             ],
+                            onChanged: (val) {
+                              setSheetState(() => draftStatus = val);
+                            },
                           ),
 
-                          const SizedBox(height: 22),
+                          const SizedBox(height: 18),
 
-                          // 2. Date Filter
-                          const Text(
-                            'DATE FILTER',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF64748B), letterSpacing: 0.8),
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              _buildDrawerChoiceChip('all', 'All Time', _dateFilter == 'all', () {
-                                setState(() {
-                                  _dateFilter = 'all';
-                                  _customSelectedDate = null;
-                                });
-                                setSheetState(() {});
-                              }),
-                              _buildDrawerChoiceChip('today', 'Today', _dateFilter == 'today', () {
-                                setState(() {
-                                  _dateFilter = 'today';
-                                  _customSelectedDate = null;
-                                });
-                                setSheetState(() {});
-                              }),
-                              _buildDrawerChoiceChip('yesterday', 'Yesterday', _dateFilter == 'yesterday', () {
-                                setState(() {
-                                  _dateFilter = 'yesterday';
-                                  _customSelectedDate = null;
-                                });
-                                setSheetState(() {});
-                              }),
-                              _buildDrawerChoiceChip('this_month', 'This Month', _dateFilter == 'this_month', () {
-                                setState(() {
-                                  _dateFilter = 'this_month';
-                                  _customSelectedDate = null;
-                                });
-                                setSheetState(() {});
-                              }),
-                              _buildDrawerChoiceChip('custom', _customSelectedDate != null ? _formatDateOnly(_customSelectedDate) : '📅 Custom Date', _dateFilter == 'custom', () async {
-                                await _pickCustomDate();
-                                setSheetState(() {});
-                              }),
-                            ],
-                          ),
-
-                          const SizedBox(height: 22),
-
-                          // 3. Geofence Territory Filter
+                          // 3. Geofence Territory Dropdown Filter
                           const Text(
                             'TERRITORY GEOFENCE',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF64748B), letterSpacing: 0.8),
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF64748B), letterSpacing: 0.8),
                           ),
                           const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              _buildDrawerChoiceChip('all', 'All Areas', _areaFilter == 'all', () {
-                                setState(() => _areaFilter = 'all');
-                                setSheetState(() {});
-                              }),
-                              _buildDrawerChoiceChip('green', '🟢 Green Mark (In Area)', _areaFilter == 'green', () {
-                                setState(() => _areaFilter = 'green');
-                                setSheetState(() {});
-                              }),
-                              _buildDrawerChoiceChip('yellow', '🟡 Yellow Mark (Out of Area)', _areaFilter == 'yellow', () {
-                                setState(() => _areaFilter = 'yellow');
-                                setSheetState(() {});
-                              }),
+                          _buildCleanDropdownField(
+                            value: draftArea,
+                            options: const [
+                              ('all', 'All Areas'),
+                              ('green', 'Green Mark (In Area)'),
+                              ('yellow', 'Yellow Mark (Out of Area)'),
                             ],
+                            onChanged: (val) {
+                              setSheetState(() => draftArea = val);
+                            },
                           ),
                         ],
                       ),
@@ -1527,9 +1591,8 @@ class _VisitHistoryScreenState extends State<VisitHistoryScreen> {
                           Expanded(
                             child: OutlinedButton(
                               onPressed: () {
-                                _resetAllFilters();
-                                _triggerFilterSkeleton();
                                 Navigator.of(sheetCtx).pop();
+                                _resetAllFilters();
                               },
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: const Color(0xFF64748B),
@@ -1544,8 +1607,14 @@ class _VisitHistoryScreenState extends State<VisitHistoryScreen> {
                           Expanded(
                             child: FilledButton(
                               onPressed: () {
+                                setState(() {
+                                  _fromDate = draftFromDate;
+                                  _toDate = draftToDate;
+                                  _statusFilter = draftStatus;
+                                  _areaFilter = draftArea;
+                                });
                                 Navigator.of(sheetCtx).pop();
-                                _triggerFilterSkeleton();
+                                _fetchVisitsFromServer();
                               },
                               style: FilledButton.styleFrom(
                                 backgroundColor: const Color(0xFF2E5AAC),
@@ -1569,29 +1638,89 @@ class _VisitHistoryScreenState extends State<VisitHistoryScreen> {
     );
   }
 
-  Widget _buildDrawerChoiceChip(String key, String label, bool isSelected, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF2E5AAC) : const Color(0xFFF8FAFC),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: isSelected ? const Color(0xFF2E5AAC) : const Color(0xFFE2E8F0),
+  Widget _buildCleanDropdownField({
+    required String value,
+    required List<(String, String)> options,
+    required ValueChanged<String> onChanged,
+  }) {
+    final selectedLabel = options
+        .firstWhere((e) => e.$1 == value, orElse: () => options.first)
+        .$2;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return PopupMenuButton<String>(
+          initialValue: value,
+          onSelected: onChanged,
+          position: PopupMenuPosition.under,
+          offset: const Offset(0, 4),
+          color: Colors.white,
+          surfaceTintColor: Colors.white,
+          elevation: 4,
+          shadowColor: Colors.black.withValues(alpha: 0.12),
+          constraints: BoxConstraints(
+            minWidth: constraints.maxWidth,
+            maxWidth: constraints.maxWidth,
+            maxHeight: 240,
           ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-            color: isSelected ? Colors.white : const Color(0xFF334155),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: const BorderSide(color: Color(0xFFCBD5E1), width: 1),
           ),
-        ),
-      ),
+          itemBuilder: (context) => [
+            for (int i = 0; i < options.length; i++)
+              PopupMenuItem<String>(
+                value: options[i].$1,
+                height: 40,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        options[i].$2,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: options[i].$1 == value ? FontWeight.w600 : FontWeight.w500,
+                          color: options[i].$1 == value ? const Color(0xFF2E5AAC) : const Color(0xFF1E293B),
+                        ),
+                      ),
+                    ),
+                    if (options[i].$1 == value)
+                      const Icon(Icons.check_rounded, size: 16, color: Color(0xFF2E5AAC)),
+                  ],
+                ),
+              ),
+          ],
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFCBD5E1), width: 1),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    selectedLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xFF1E293B),
+                    ),
+                  ),
+                ),
+                const Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: Color(0xFF64748B)),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -2382,7 +2511,13 @@ class _RatingMetricCard extends StatelessWidget {
 }
 
 class _VisitHistorySkeletonList extends StatefulWidget {
-  const _VisitHistorySkeletonList();
+  final int itemCount;
+  final bool embedded;
+
+  const _VisitHistorySkeletonList({
+    this.itemCount = 5,
+    this.embedded = false,
+  });
 
   @override
   State<_VisitHistorySkeletonList> createState() => _VisitHistorySkeletonListState();
@@ -2414,8 +2549,14 @@ class _VisitHistorySkeletonListState extends State<_VisitHistorySkeletonList>
       builder: (context, _) {
         final shade = Color.lerp(const Color(0xFFE2E8F0), const Color(0xFFF1F5F9), _controller.value)!;
         return ListView.separated(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          itemCount: 5,
+          shrinkWrap: widget.embedded,
+          physics: widget.embedded
+              ? const NeverScrollableScrollPhysics()
+              : const AlwaysScrollableScrollPhysics(),
+          padding: widget.embedded
+              ? const EdgeInsets.only(top: 4)
+              : const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          itemCount: widget.itemCount,
           separatorBuilder: (_, _) => const SizedBox(height: 12),
           itemBuilder: (_, _) => Container(
             padding: const EdgeInsets.all(14),
