@@ -21,6 +21,46 @@ class AdminOrderController extends Controller
 {
     public function index(Request $request): View|JsonResponse
     {
+        if ($request->boolean('distributor_autocomplete')) {
+            $qTerm = trim((string) $request->query('q', ''));
+            $items = User::where('role', 'distributor')
+                ->when($qTerm !== '', function ($q) use ($qTerm) {
+                    $q->where(function ($sub) use ($qTerm) {
+                        $sub->where('name', 'like', "%{$qTerm}%")
+                            ->orWhere('distributor_code', 'like', "%{$qTerm}%")
+                            ->orWhere('city', 'like', "%{$qTerm}%");
+                    });
+                })
+                ->orderBy('name')
+                ->limit(10)
+                ->get(['id', 'name', 'distributor_code', 'city']);
+
+            return response()->json(['items' => $items]);
+        }
+
+        if ($request->boolean('po_autocomplete')) {
+            $qTerm = trim((string) $request->query('q', ''));
+            $items = PartnerOrder::with(['distributor:id,name', 'agent:id,shop_name'])
+                ->when($qTerm !== '', function ($q) use ($qTerm) {
+                    $q->where(function ($sub) use ($qTerm) {
+                        $sub->where('order_number', 'like', "%{$qTerm}%")
+                            ->orWhereHas('agent', fn ($aq) => $aq->where('shop_name', 'like', "%{$qTerm}%"))
+                            ->orWhereHas('distributor', fn ($dq) => $dq->where('name', 'like', "%{$qTerm}%"));
+                    });
+                })
+                ->latest()
+                ->limit(10)
+                ->get(['id', 'order_number', 'distributor_id', 'agent_id', 'status', 'total_amount'])
+                ->map(fn (PartnerOrder $o) => [
+                    'order_number' => $o->order_number,
+                    'shop' => $o->agent?->shop_name ?? '',
+                    'distributor' => $o->distributor?->name ?? '',
+                    'status' => ucfirst(strtolower((string) $o->status)),
+                ]);
+
+            return response()->json(['items' => $items]);
+        }
+
         $search = trim((string) $request->query('search', ''));
         $status = strtolower(trim((string) $request->query('status', 'all')));
         $distributorId = (int) $request->query('distributor_id', 0);
@@ -47,7 +87,9 @@ class AdminOrderController extends Controller
         }
 
         if ($status !== 'all' && $status !== '') {
-            if ($status === 'approved' || $status === 'approval') {
+            if ($status === 'not_approved') {
+                $ordersQuery->whereIn('status', ['pending', 'hold', 'cancel_request']);
+            } elseif ($status === 'approved' || $status === 'approval') {
                 $ordersQuery->whereIn('status', ['approved', 'confirmed']);
             } elseif ($status === 'dispatched') {
                 $ordersQuery->whereIn('status', ['dispatched', 'dispatch']);
@@ -231,24 +273,60 @@ class AdminOrderController extends Controller
         ));
     }
 
-    public function editRequests(Request $request): View
+    public function editRequests(Request $request): View|JsonResponse
     {
         $reqStatus = strtolower(trim((string) $request->query('status', 'all')));
+        $search = trim((string) $request->query('search', ''));
+        $distributorId = (int) $request->query('distributor_id', 0);
+        $fromDate = trim((string) $request->query('from_date', ''));
+        $toDate = trim((string) $request->query('to_date', ''));
 
         $query = OrderEditRequest::with([
             'order:id,order_number,total_amount,status,agent_id',
             'order.agent:id,shop_name,partner_code',
+            'order.editRequests.reviewer:id,name',
             'distributor:id,name,distributor_code',
             'reviewer:id,name',
         ])
-            ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
+            ->orderByRaw("CASE LOWER(status) WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 WHEN 'used' THEN 2 WHEN 'rejected' THEN 3 ELSE 4 END")
             ->latest();
 
-        if (in_array($reqStatus, ['pending', 'approved', 'rejected'], true)) {
+        if (in_array($reqStatus, ['pending', 'approved', 'rejected', 'used'], true)) {
             $query->where('status', $reqStatus);
         }
 
+        if ($distributorId > 0) {
+            $query->where('distributor_id', $distributorId);
+        }
+
+        if ($fromDate !== '') {
+            $query->whereDate('created_at', '>=', $fromDate);
+        }
+
+        if ($toDate !== '') {
+            $query->whereDate('created_at', '<=', $toDate);
+        }
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('reason', 'like', "%{$search}%")
+                    ->orWhereHas('order', fn ($oq) => $oq->where('order_number', 'like', "%{$search}%"))
+                    ->orWhereHas('distributor', fn ($dq) => $dq->where('name', 'like', "%{$search}%")->orWhere('distributor_code', 'like', "%{$search}%"));
+            });
+        }
+
         $editRequests = $query->paginate(20)->withQueryString();
+
+        if ($request->ajax() || $request->wantsJson()) {
+            return response()->json([
+                'html' => view('orders._edit_request_rows', compact('editRequests'))->render(),
+                'current_page' => $editRequests->currentPage(),
+                'has_more' => $editRequests->hasMorePages(),
+                'total' => $editRequests->total(),
+            ]);
+        }
+
+        $distributors = User::where('role', 'distributor')->orderBy('name')->get(['id', 'name', 'distributor_code']);
 
         $stats = [
             'pending_requests' => OrderEditRequest::where('status', 'pending')->count(),
@@ -256,7 +334,16 @@ class AdminOrderController extends Controller
             'rejected_requests' => OrderEditRequest::where('status', 'rejected')->count(),
         ];
 
-        return view('orders.edit_requests', compact('editRequests', 'stats', 'reqStatus'));
+        return view('orders.edit_requests', compact(
+            'editRequests',
+            'distributors',
+            'stats',
+            'reqStatus',
+            'search',
+            'distributorId',
+            'fromDate',
+            'toDate'
+        ));
     }
 
     public function show(PartnerOrder $order): View
@@ -380,7 +467,7 @@ class AdminOrderController extends Controller
     public function update(Request $request, PartnerOrder $order): RedirectResponse
     {
         $validated = $request->validate([
-            'status' => ['required', 'in:pending,approved,confirmed,hold,cancel_request,cancelled,invoiced,dispatch,dispatched,delivered,delayed,over_delayed'],
+            'status' => ['required', 'in:pending,approved,confirmed,hold,cancel_request,cancelled,returned,invoiced,dispatch,dispatched,delivered,delayed,over_delayed'],
             'status_remark' => ['nullable', 'string', 'max:500', 'required_if:status,cancelled,cancel_request,delayed,over_delayed,hold'],
             'discount_type' => ['required', 'in:none,percent,amount'],
             'discount_value' => ['nullable', 'numeric', 'min:0'],
@@ -494,10 +581,18 @@ class AdminOrderController extends Controller
                 }
             }
 
+            $oldStatus = strtolower((string) $order->status);
             $normalizedStatus = $validated['status'] === 'dispatch' ? 'dispatched' : $validated['status'];
-            $statusRemark = in_array($normalizedStatus, ['cancelled', 'delayed', 'hold'], true)
+            $statusRemark = in_array($normalizedStatus, ['cancelled', 'returned', 'cancel_request', 'delayed', 'hold'], true)
                 ? trim((string) ($validated['status_remark'] ?? ''))
                 : ($validated['status_remark'] ?? null);
+
+            app(\App\Services\StockTransferService::class)->syncPartnerOrderStock(
+                $order,
+                $oldStatus,
+                $normalizedStatus,
+                Auth::user()
+            );
 
             $order->update([
                 'status' => $normalizedStatus,
@@ -538,16 +633,60 @@ class AdminOrderController extends Controller
             'admin_notes' => ['nullable', 'string', 'max:500'],
         ]);
 
+        $isApprove = $validated['action'] === 'approve';
         $editRequest->update([
-            'status' => $validated['action'] === 'approve' ? 'approved' : 'rejected',
+            'status' => $isApprove ? 'approved' : 'rejected',
             'admin_notes' => $validated['admin_notes'] ?? null,
             'reviewed_by' => Auth::id(),
             'reviewed_at' => now(),
+            'expires_at' => $isApprove ? now()->addHours(24) : null,
         ]);
 
         $label = $validated['action'] === 'approve' ? 'approved' : 'rejected';
 
         return back()->with('success', "Edit request #{$editRequest->id} {$label}.");
+    }
+
+    public function reviewCancelRequest(Request $request, PartnerOrder $order): RedirectResponse
+    {
+        $validated = $request->validate([
+            'action' => ['required', 'in:approve,reject'],
+            'admin_notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $oldStatus = strtolower((string) $order->status);
+        if ($oldStatus !== 'cancel_request') {
+            return back()->with('error', "Order {$order->order_number} does not have a pending cancel request.");
+        }
+
+        $isApprove = $validated['action'] === 'approve';
+        $note = trim((string) ($validated['admin_notes'] ?? ''));
+
+        DB::transaction(function () use ($order, $oldStatus, $isApprove, $note) {
+            $newStatus = $isApprove ? 'cancelled' : ($order->approved_at ? 'approved' : 'pending');
+
+            app(\App\Services\StockTransferService::class)->syncPartnerOrderStock(
+                $order,
+                $oldStatus,
+                $newStatus,
+                Auth::user()
+            );
+
+            $remark = $note !== ''
+                ? $note
+                : ($isApprove
+                    ? ($order->status_remark ?: 'Cancel request approved by Admin.')
+                    : 'Cancel request rejected by Admin.');
+
+            $order->update([
+                'status' => $newStatus,
+                'status_remark' => $remark,
+            ]);
+        });
+
+        $label = $isApprove ? 'approved (Order Cancelled)' : 'rejected';
+
+        return back()->with('success', "Cancel request for {$order->order_number} {$label}.");
     }
 
     public function downloadInvoicePdf(PartnerOrder $order)

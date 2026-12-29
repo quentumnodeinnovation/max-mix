@@ -4340,3 +4340,56 @@ textarea.form-control {
         grid-template-columns: 1fr;
     }
 }
+
+/* Global crisp custom UI & inset chevron for all single-line <select> dropdowns */
+.main-content select:not([multiple]):not([size]):not(.pur-status-select),
+.action-modal-card select:not([multiple]):not([size]):not(.pur-status-select),
+select.form-control:not([multiple]):not([size]):not(.pur-status-select),
+select.pur-input:not([multiple]):not([size]):not(.pur-status-select) {
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    -moz-appearance: none !important;
+    background-color: #FFFFFF !important;
+    border: 1px solid #CBD5E1 !important;
+    border-radius: 2px !important;
+    color: #0F172A !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    padding-left: 11px !important;
+    padding-right: 34px !important;
+    cursor: pointer !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23334155' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") !important;
+    background-repeat: no-repeat !important;
+    background-position: right 10px center !important;
+    background-size: 14px 14px !important;
+}
+.main-content select:not([multiple]):not([size]):not(.pur-status-select):hover,
+.action-modal-card select:not([multiple]):not([size]):not(.pur-status-select):hover,
+select.form-control:not([multiple]):not([size]):not(.pur-status-select):hover,
+select.pur-input:not([multiple]):not([size]):not(.pur-status-select):hover {
+    border-color: #94A3B8 !important;
+    background-color: #FCFDFF !important;
+}
+.main-content select:not([multiple]):not([size]):not(.pur-status-select):focus,
+.action-modal-card select:not([multiple]):not([size]):not(.pur-status-select):focus,
+select.form-control:not([multiple]):not([size]):not(.pur-status-select):focus,
+select.pur-input:not([multiple]):not([size]):not(.pur-status-select):focus {
+    outline: none !important;
+    border-color: #2563EB !important;
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14) !important;
+    background-color: #FFFFFF !important;
+}
+.main-content select:not([multiple]):not([size]):not(.pur-status-select):disabled,
+.action-modal-card select:not([multiple]):not([size]):not(.pur-status-select):disabled {
+    background-color: #F8FAFC !important;
+    color: #94A3B8 !important;
+    cursor: not-allowed !important;
+}
+.main-content select option,
+.action-modal-card select option {
+    color: #0F172A;
+    background: #FFFFFF;
+    font-weight: 500;
+}

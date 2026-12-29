@@ -14,11 +14,24 @@ class ProductStyleController extends Controller
 {
     public function index(Request $request): View
     {
-        $styles = ProductStyle::orderBy('name')->get();
+        $search = trim((string) $request->query('search', ''));
+        $fromDate = trim((string) $request->query('from_date', ''));
+        $toDate = trim((string) $request->query('to_date', ''));
 
-        return view('master.styles', [
-            'styles' => $styles,
-        ]);
+        $query = ProductStyle::orderBy('name');
+        if ($search !== '') {
+            $query->where('name', 'like', "%{$search}%");
+        }
+        if ($fromDate !== '') {
+            $query->whereDate('created_at', '>=', $fromDate);
+        }
+        if ($toDate !== '') {
+            $query->whereDate('created_at', '<=', $toDate);
+        }
+
+        $styles = $query->get();
+
+        return view('master.styles', compact('styles', 'search', 'fromDate', 'toDate'));
     }
 
     public function store(Request $request): RedirectResponse|JsonResponse
@@ -37,7 +50,14 @@ class ProductStyleController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Style "' . $style->name . '" added successfully.',
-                'data' => $style,
+                'data' => [
+                    'id' => $style->id,
+                    'name' => $style->name,
+                    'is_active' => (bool) $style->is_active,
+                    'update_url' => route('master.styles.update', $style),
+                    'toggle_url' => route('master.styles.toggle', $style),
+                    'destroy_url' => route('master.styles.destroy', $style),
+                ],
             ]);
         }
 

@@ -599,13 +599,13 @@ class DistributorFieldController extends Controller
             $district,
             $state
         ) {
-            // Generate unique sequential Agent ID starting strictly from DIST-AG-01
+            // Generate unique sequential Visit ID starting strictly from VST001
             $maxNum = 0;
-            $existingCodes = Agent::where('agent_code', 'LIKE', 'DIST-AG-%')
+            $existingCodes = Agent::where('agent_code', 'LIKE', 'VST%')
                 ->lockForUpdate()
                 ->pluck('agent_code');
             foreach ($existingCodes as $c) {
-                if (preg_match('/^DIST-AG-(\d+)$/', $c, $m)) {
+                if (preg_match('/^VST(\d+)$/i', $c, $m)) {
                     $num = (int) $m[1];
                     if ($num > $maxNum) {
                         $maxNum = $num;
@@ -613,14 +613,14 @@ class DistributorFieldController extends Controller
                 }
             }
             $nextNum = $maxNum + 1;
-            $agentCode = 'DIST-AG-' . str_pad($nextNum, 2, '0', STR_PAD_LEFT);
+            $agentCode = 'VST' . str_pad((string) $nextNum, 3, '0', STR_PAD_LEFT);
             while (Agent::where('agent_code', $agentCode)->exists()) {
                 $nextNum++;
-                $agentCode = 'DIST-AG-' . str_pad($nextNum, 2, '0', STR_PAD_LEFT);
+                $agentCode = 'VST' . str_pad((string) $nextNum, 3, '0', STR_PAD_LEFT);
             }
 
             $serial1 = $agentCode;
-            $serial2 = 'DIST-AG-' . str_pad($nextNum + 1, 2, '0', STR_PAD_LEFT);
+            $serial2 = 'VST' . str_pad((string) ($nextNum + 1), 3, '0', STR_PAD_LEFT);
 
             $agent = Agent::create([
                 'agent_code' => $agentCode,

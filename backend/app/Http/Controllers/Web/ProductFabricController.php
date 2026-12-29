@@ -14,11 +14,24 @@ class ProductFabricController extends Controller
 {
     public function index(Request $request): View
     {
-        $fabrics = ProductFabric::orderBy('name')->get();
+        $search = trim((string) $request->query('search', ''));
+        $fromDate = trim((string) $request->query('from_date', ''));
+        $toDate = trim((string) $request->query('to_date', ''));
 
-        return view('master.fabrics', [
-            'fabrics' => $fabrics,
-        ]);
+        $query = ProductFabric::orderBy('name');
+        if ($search !== '') {
+            $query->where('name', 'like', "%{$search}%");
+        }
+        if ($fromDate !== '') {
+            $query->whereDate('created_at', '>=', $fromDate);
+        }
+        if ($toDate !== '') {
+            $query->whereDate('created_at', '<=', $toDate);
+        }
+
+        $fabrics = $query->get();
+
+        return view('master.fabrics', compact('fabrics', 'search', 'fromDate', 'toDate'));
     }
 
     public function store(Request $request): RedirectResponse|JsonResponse
@@ -37,7 +50,14 @@ class ProductFabricController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Fabric "' . $fabric->name . '" added successfully.',
-                'data' => $fabric,
+                'data' => [
+                    'id' => $fabric->id,
+                    'name' => $fabric->name,
+                    'is_active' => (bool) $fabric->is_active,
+                    'update_url' => route('master.fabrics.update', $fabric),
+                    'toggle_url' => route('master.fabrics.toggle', $fabric),
+                    'destroy_url' => route('master.fabrics.destroy', $fabric),
+                ],
             ]);
         }
 

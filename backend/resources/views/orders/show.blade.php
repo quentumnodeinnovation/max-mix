@@ -10,7 +10,25 @@
             <div class="profile-toolbar-left">
                 <h1 class="profile-toolbar-title">{{ $order->order_number }} &bull; {{ $order->agent?->shop_name ?? 'Partner' }}</h1>
             </div>
-            <div class="profile-toolbar-right" style="display:flex;gap:8px;">
+            <div class="profile-toolbar-right" style="display:flex;gap:8px;flex-wrap:wrap;">
+                @php
+                    $waDigits = preg_replace('/\D+/', '', (string) ($order->agent?->phone ?? ''));
+                    $waPhone10 = strlen($waDigits) >= 10 ? substr($waDigits, -10) : $waDigits;
+                    $ordSt = strtolower((string) $order->status);
+                    $waUrl = null;
+                    if ($waPhone10 !== '' && $ordSt === 'pending' && $order->approval_url) {
+                        $waMsg = "Hello " . ($order->agent?->shop_name ?? 'Partner') . ",\nYour REDYON order {$order->order_number} ({$order->total_items} pcs, ₹" . number_format((float) $order->total_amount, 0) . ") is pending your approval.\nPlease open this link & verify your registered mobile number ({$waPhone10}) to Approve or Reject:\n{$order->approval_url}";
+                        $waUrl = 'https://wa.me/91' . $waPhone10 . '?text=' . urlencode($waMsg);
+                    } elseif ($waPhone10 !== '' && in_array($ordSt, ['dispatched', 'dispatch'], true) && $order->delivery_confirm_url) {
+                        $waMsg = "Hello " . ($order->agent?->shop_name ?? 'Partner') . ",\nYour REDYON order {$order->order_number} ({$order->total_items} pcs, ₹" . number_format((float) $order->total_amount, 0) . ") has been dispatched!\nPlease open this link & verify your registered mobile number ({$waPhone10}) to confirm delivery:\n{$order->delivery_confirm_url}";
+                        $waUrl = 'https://wa.me/91' . $waPhone10 . '?text=' . urlencode($waMsg);
+                    }
+                @endphp
+                @if ($waUrl)
+                    <a href="{{ $waUrl }}" target="_blank" rel="noopener" class="btn btn-sm" style="background:#25D366;color:#fff;font-weight:700;">
+                        {{ $ordSt === 'pending' ? 'Send Approval on WhatsApp' : 'Send Delivery Link on WhatsApp' }}
+                    </a>
+                @endif
                 <a href="{{ route('orders.invoice-pdf', $order) }}" class="btn btn-sm" style="background:#16A34A;color:#fff;font-weight:700;">Download Invoice PDF</a>
                 <a href="{{ route('orders.edit', $order) }}" class="btn btn-primary btn-sm">Edit Order</a>
                 <a href="{{ route('orders.index') }}" class="btn btn-outline btn-sm">&larr; Back to Orders</a>

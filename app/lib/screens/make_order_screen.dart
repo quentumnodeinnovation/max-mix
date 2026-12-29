@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../models/distributor_models.dart';
 import '../providers/distributor_provider.dart';
 import '../utils/po_pdf_downloader.dart';
@@ -43,6 +44,7 @@ class _MakeOrderScreenState extends State<MakeOrderScreen> {
   String _fitFilter = 'all';
   final int _catalogColumns = 2;
   final Map<int, int> _cartQuantities = {};
+  final Map<int, int> _previewColorIndex = {};
   final Map<int, Map<String, int>> _selectedSizeRatioSets = {};
   final Map<int, Map<String, Map<String, int>>> _selectedComboSizePcs = {};
   final Map<int, Set<String>> _selectedColors = {};
@@ -51,6 +53,7 @@ class _MakeOrderScreenState extends State<MakeOrderScreen> {
   int? _editingOrderId;
   int? _confirmedOrderId;
   String? _confirmedOrderNumber;
+  String? _confirmedApprovalUrl;
   bool _submittingOrder = false;
   bool _isPartnerFiltering = false;
   Timer? _partnerSkeletonTimer;
@@ -196,7 +199,7 @@ class _MakeOrderScreenState extends State<MakeOrderScreen> {
   }
 
   List<AgentModel> _filteredPartners(DistributorProvider provider) {
-    final base = provider.activePartners.isNotEmpty ? provider.activePartners : provider.partners;
+    final base = provider.activePartners;
     final q = _partnerQuery.trim().toLowerCase();
     return base.where((p) {
       if (_cityFilter != 'all' && (p.city ?? '').trim().toLowerCase() != _cityFilter.toLowerCase()) {
@@ -214,7 +217,7 @@ class _MakeOrderScreenState extends State<MakeOrderScreen> {
   }
 
   void _openCityFilterSheet(DistributorProvider provider) {
-    final base = provider.activePartners.isNotEmpty ? provider.activePartners : provider.partners;
+    final base = provider.activePartners;
     final cities = base
         .map((p) => (p.city ?? '').trim())
         .where((c) => c.isNotEmpty)
@@ -353,11 +356,13 @@ class _MakeOrderScreenState extends State<MakeOrderScreen> {
         final orderId = (data?['id'] as num?)?.toInt() ?? _editingOrderId;
         final orderNum = data?['order_number']?.toString() ??
             'ORD-${DateTime.now().millisecondsSinceEpoch}';
+        final approvalUrl = data?['approval_url']?.toString();
         await provider.refreshAll();
         if (!mounted) return;
         setState(() {
           _confirmedOrderId = orderId;
           _confirmedOrderNumber = orderNum;
+          _confirmedApprovalUrl = approvalUrl;
           _submittingOrder = false;
           _currentStep = 4;
         });
@@ -1144,9 +1149,60 @@ class _MakeOrderScreenState extends State<MakeOrderScreen> {
     );
   }
 
+  List<Map<String, dynamic>> _effectiveBreakdown(DistributorStockModel stock) {
+    if (stock.stockBreakdown.isNotEmpty) return stock.stockBreakdown;
+    if (stock.quantity <= 0) return const [];
+    final item = stock.item;
+    final variants = item.colorVariants.isNotEmpty
+        ? item.colorVariants
+            .map((v) => <String, dynamic>{'name': v.name, 'code': v.code, 'image_url': v.imageUrl})
+            .toList()
+        : item.colors
+            .map((c) => <String, dynamic>{'name': c, 'code': '', 'image_url': null})
+            .toList();
+    if (variants.isEmpty && item.sizeRatios.isEmpty && item.size.trim().isEmpty) {
+      return const [];
+    }
+    final targetColors = variants.isNotEmpty
+        ? variants
+        : [
+            {'name': 'Default', 'code': '', 'image_url': null}
+          ];
+    final sizeTokens = <String>[];
+    final rawRatios = item.sizeRatios.isNotEmpty ? item.sizeRatios : [item.size];
+    for (final sr in rawRatios) {
+      for (final tok in sr.split(RegExp(r'[\s,|]+'))) {
+        final t = tok.trim();
+        if (t.isNotEmpty && !sizeTokens.contains(t)) sizeTokens.add(t);
+      }
+    }
+    if (sizeTokens.isEmpty) sizeTokens.add('Free Size');
+
+    final result = <Map<String, dynamic>>[];
+    final cCount = targetColors.length;
+    final sCount = sizeTokens.length;
+    for (int ci = 0; ci < cCount; ci++) {
+      final v = targetColors[ci];
+      final cShare = (stock.quantity ~/ cCount) + (ci < (stock.quantity % cCount) ? 1 : 0);
+      if (cShare <= 0) continue;
+      final sizes = <String, int>{};
+      for (int si = 0; si < sCount; si++) {
+        final sShare = (cShare ~/ sCount) + (si < (cShare % sCount) ? 1 : 0);
+        if (sShare > 0) sizes[sizeTokens[si]] = sShare;
+      }
+      result.add({
+        'color': (v['name'] ?? 'Default').toString(),
+        'code': (v['code'] ?? '').toString(),
+        'image_url': v['image_url'],
+        'sizes': sizes,
+      });
+    }
+    return result;
+  }
+
   void _openPurchasedStockDrawer(DistributorStockModel stock) {
     final item = stock.item;
-    final breakdown = stock.stockBreakdown;
+    final breakdown = _effectiveBreakdown(stock);
     final unitPrice = _orderUnitPrice(item);
     final expandedByColor = <String, Map<String, int>>{};
     final draft = <String, Map<String, int>>{};
@@ -2071,10 +2127,26 @@ class _MakeOrderScreenState extends State<MakeOrderScreen> {
                       fits: fits,
                     );
                   },
-                  icon: Icon(
-                    Icons.filter_alt_rounded,
-                    size: 20,
-                    color: _hasProductFilters ? const Color(0xFF1D4ED8) : const Color(0xFF475569),
+                  icon: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.tune_rounded,
+                        size: 20,
+                        color: _hasProductFilters ? const Color(0xFF0052CC) : const Color(0xFF475569),
+                      ),
+                      if (_hasProductFilters) ...[
+                        const SizedBox(width: 3),
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Color(0xFF0052CC),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ],
@@ -2123,10 +2195,10 @@ class _MakeOrderScreenState extends State<MakeOrderScreen> {
                     crossAxisSpacing: 10,
                     mainAxisSpacing: 10,
                     childAspectRatio: _catalogColumns == 1
-                        ? 1.15
+                        ? 1.05
                         : _catalogColumns == 2
-                            ? 0.62
-                            : 0.54,
+                            ? 0.54
+                            : 0.46,
                   ),
                   itemCount: gridItemCount,
                   itemBuilder: (_, i) {
@@ -2181,27 +2253,42 @@ class _MakeOrderScreenState extends State<MakeOrderScreen> {
                                     borderRadius: BorderRadius.circular(10),
                                   ),
                                   clipBehavior: Clip.antiAlias,
-                                  child: (item.imageUrl != null && item.imageUrl!.isNotEmpty)
-                                      ? Image.network(
-                                          item.imageUrl!,
-                                          fit: BoxFit.cover,
-                                          width: double.infinity,
-                                          height: double.infinity,
-                                          errorBuilder: (_, _, _) => Center(
-                                            child: Icon(
-                                              Icons.checkroom_rounded,
-                                              size: _catalogColumns == 1 ? 64 : isCompact ? 34 : 48,
-                                              color: const Color(0xFF2E5AAC),
-                                            ),
-                                          ),
-                                        )
-                                      : Center(
-                                          child: Icon(
-                                            Icons.checkroom_rounded,
-                                            size: _catalogColumns == 1 ? 64 : isCompact ? 34 : 48,
-                                            color: const Color(0xFF2E5AAC),
-                                          ),
-                                        ),
+                                  child: Builder(
+                                    builder: (_) {
+                                      final bd = _effectiveBreakdown(stock);
+                                      final pIdx = _previewColorIndex[item.id];
+                                      String selectedUrl = (item.imageUrl ?? '').trim();
+                                      if (pIdx != null && pIdx >= 0) {
+                                        if (pIdx < bd.length && (bd[pIdx]['image_url'] ?? '').toString().trim().isNotEmpty) {
+                                          selectedUrl = bd[pIdx]['image_url'].toString().trim();
+                                        } else if (pIdx < item.colorVariants.length &&
+                                            (item.colorVariants[pIdx].imageUrl ?? '').trim().isNotEmpty) {
+                                          selectedUrl = item.colorVariants[pIdx].imageUrl!.trim();
+                                        }
+                                      }
+                                      return selectedUrl.isNotEmpty
+                                          ? Image.network(
+                                              selectedUrl,
+                                              fit: BoxFit.cover,
+                                              width: double.infinity,
+                                              height: double.infinity,
+                                              errorBuilder: (_, _, _) => Center(
+                                                child: Icon(
+                                                  Icons.checkroom_rounded,
+                                                  size: _catalogColumns == 1 ? 64 : isCompact ? 34 : 48,
+                                                  color: const Color(0xFF2E5AAC),
+                                                ),
+                                              ),
+                                            )
+                                          : Center(
+                                              child: Icon(
+                                                Icons.checkroom_rounded,
+                                                size: _catalogColumns == 1 ? 64 : isCompact ? 34 : 48,
+                                                color: const Color(0xFF2E5AAC),
+                                              ),
+                                            );
+                                    },
+                                  ),
                                 ),
                                 Positioned(
                                   top: 10,
@@ -2216,7 +2303,11 @@ class _MakeOrderScreenState extends State<MakeOrderScreen> {
                                       ),
                                     ),
                                     child: Text(
-                                      item.isForwardItem ? 'FORWARD' : 'Stock: ${stock.quantity}',
+                                      item.isForwardItem
+                                          ? ((item.forwardDeliveryDays != null && item.forwardDeliveryDays! > 0)
+                                              ? 'FWD • ${item.forwardDeliveryDays}d'
+                                              : 'FORWARD')
+                                          : 'Stock: ${stock.quantity}',
                                       style: TextStyle(
                                         fontSize: isCompact ? 8.5 : 10,
                                         fontWeight: FontWeight.w700,
@@ -2245,7 +2336,64 @@ class _MakeOrderScreenState extends State<MakeOrderScreen> {
                                     color: const Color(0xFF0F172A),
                                   ),
                                 ),
-                                const SizedBox(height: 3),
+                                Builder(
+                                  builder: (_) {
+                                    final bd = _effectiveBreakdown(stock);
+                                    final dotColors = <Color>[];
+                                    if (bd.isNotEmpty) {
+                                      for (final entry in bd) {
+                                        final raw = (entry['code'] ?? '').toString().trim().replaceFirst('#', '');
+                                        Color c = const Color(0xFF64748B);
+                                        if (raw.length == 6) {
+                                          final val = int.tryParse('FF$raw', radix: 16);
+                                          if (val != null) c = Color(val);
+                                        }
+                                        dotColors.add(c);
+                                      }
+                                    } else {
+                                      for (final v in item.colorVariants) {
+                                        dotColors.add(
+                                          v.swatchColorValue != null ? Color(v.swatchColorValue!) : const Color(0xFF64748B),
+                                        );
+                                      }
+                                    }
+                                    if (dotColors.isEmpty) return const SizedBox.shrink();
+                                    return Padding(
+                                      padding: const EdgeInsets.only(top: 5),
+                                      child: Wrap(
+                                        spacing: 5,
+                                        runSpacing: 4,
+                                        children: [
+                                          for (int cIdx = 0; cIdx < math.min(8, dotColors.length); cIdx++)
+                                            GestureDetector(
+                                              onTap: () => setState(() => _previewColorIndex[item.id] = cIdx),
+                                              child: Container(
+                                                padding: const EdgeInsets.all(2),
+                                                decoration: BoxDecoration(
+                                                  shape: BoxShape.circle,
+                                                  border: Border.all(
+                                                    color: (_previewColorIndex[item.id] ?? 0) == cIdx
+                                                        ? const Color(0xFF0F172A)
+                                                        : const Color(0xFFE2E8F0),
+                                                    width: (_previewColorIndex[item.id] ?? 0) == cIdx ? 1.8 : 0.8,
+                                                  ),
+                                                ),
+                                                child: Container(
+                                                  width: isCompact ? 11 : 13,
+                                                  height: isCompact ? 11 : 13,
+                                                  decoration: BoxDecoration(
+                                                    color: dotColors[cIdx],
+                                                    shape: BoxShape.circle,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    );
+                                  },
+                                ),
+                                const SizedBox(height: 4),
                                 Text(
                                   '₹${_orderUnitPrice(item).toStringAsFixed(0)}/pc',
                                   maxLines: 1,
@@ -2270,7 +2418,7 @@ class _MakeOrderScreenState extends State<MakeOrderScreen> {
                                         child: InkWell(
                                           onTap: qty > 0
                                               ? () {
-                                                  if (stock.stockBreakdown.isNotEmpty) {
+                                                  if (_effectiveBreakdown(stock).isNotEmpty) {
                                                     _openPurchasedStockDrawer(stock);
                                                     return;
                                                   }
@@ -2301,7 +2449,7 @@ class _MakeOrderScreenState extends State<MakeOrderScreen> {
                                       Container(width: 1, color: const Color(0xFFE2E8F0)),
                                       Expanded(
                                         child: InkWell(
-                                          onTap: stock.stockBreakdown.isNotEmpty
+                                          onTap: _effectiveBreakdown(stock).isNotEmpty
                                               ? () => _openPurchasedStockDrawer(stock)
                                               : item.sizeRatios.length > 1
                                                   ? () => _openSizeRatioDrawer(item, stock.quantity)
@@ -2322,7 +2470,7 @@ class _MakeOrderScreenState extends State<MakeOrderScreen> {
                                       Expanded(
                                         child: InkWell(
                                           onTap: () {
-                                            if (stock.stockBreakdown.isNotEmpty) {
+                                            if (_effectiveBreakdown(stock).isNotEmpty) {
                                               _openPurchasedStockDrawer(stock);
                                               return;
                                             }
@@ -2981,7 +3129,7 @@ class _MakeOrderScreenState extends State<MakeOrderScreen> {
                                 children: [
                                   InkWell(
                                     onTap: () {
-                                      if (stock.stockBreakdown.isNotEmpty) {
+                                      if (_effectiveBreakdown(stock).isNotEmpty) {
                                         _openPurchasedStockDrawer(stock);
                                         return;
                                       }
@@ -2999,7 +3147,7 @@ class _MakeOrderScreenState extends State<MakeOrderScreen> {
                                     ),
                                   ),
                                   InkWell(
-                                    onTap: stock.stockBreakdown.isNotEmpty
+                                    onTap: _effectiveBreakdown(stock).isNotEmpty
                                         ? () => _openPurchasedStockDrawer(stock)
                                         : null,
                                     child: Padding(
@@ -3009,7 +3157,7 @@ class _MakeOrderScreenState extends State<MakeOrderScreen> {
                                   ),
                                   InkWell(
                                     onTap: () {
-                                      if (stock.stockBreakdown.isNotEmpty) {
+                                      if (_effectiveBreakdown(stock).isNotEmpty) {
                                         _openPurchasedStockDrawer(stock);
                                         return;
                                       }
@@ -3347,12 +3495,12 @@ class _MakeOrderScreenState extends State<MakeOrderScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Order Placed Successfully!',
-                            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF16A34A)),
+                            'Order Placed — Pending',
+                            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFFD97706)),
                           ),
                           SizedBox(height: 4),
                           Text(
-                            'Your order has been placed successfully.\nThank you for your business.',
+                            'Order is pending partner approval.\nShare link on WhatsApp to confirm.',
                             style: TextStyle(fontSize: 12, color: Color(0xFF475569), height: 1.35),
                           ),
                         ],
@@ -3471,28 +3619,80 @@ class _MakeOrderScreenState extends State<MakeOrderScreen> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: () {
-                      if (_confirmedOrderId != null) {
-                        PoPdfDownloader.downloadAndOpen(
-                          context,
-                          orderId: _confirmedOrderId!,
-                          orderNumber: orderNo,
-                        );
-                      } else {
-                        _showPoDownloadSheet(orderNo, grandTotal);
-                      }
-                    },
-                    icon: const Icon(Icons.download_rounded, size: 18),
-                    label: const Text('Download PO', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF16A34A),
-                      padding: const EdgeInsets.symmetric(vertical: 11),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () {
+                          if (_confirmedOrderId != null) {
+                            PoPdfDownloader.downloadAndOpen(
+                              context,
+                              orderId: _confirmedOrderId!,
+                              orderNumber: orderNo,
+                            );
+                          } else {
+                            _showPoDownloadSheet(orderNo, grandTotal);
+                          }
+                        },
+                        icon: const Icon(Icons.download_rounded, size: 17),
+                        label: const Text(
+                          'Download PO',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF1D4ED8),
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () async {
+                          final rawPhone = (_selectedPartner?.phone ?? '').replaceAll(RegExp(r'\D+'), '');
+                          if (rawPhone.length < 10) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Partner mobile number is not available.')),
+                            );
+                            return;
+                          }
+                          final phone10 = rawPhone.substring(rawPhone.length - 10);
+                          final link = _confirmedApprovalUrl ?? '';
+                          final totalPcs = _cartQuantities.values.fold<int>(0, (s, v) => s + v);
+                          final msg = 'Hello ${_selectedPartner?.shopName ?? 'Partner'},\n'
+                              'Your REDYON order $orderNo (₹${grandTotal.toStringAsFixed(0)}, $totalPcs pcs) is pending your approval.\n'
+                              '${link.isNotEmpty ? 'Please open this link & verify your registered mobile number ($phone10) to Approve or Reject:\n$link' : ''}';
+                          final uri = Uri.parse('https://wa.me/91$phone10?text=${Uri.encodeComponent(msg)}');
+                          final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+                          if (!opened && context.mounted) {
+                            await Clipboard.setData(ClipboardData(text: msg));
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('WhatsApp app not found; message & link copied to clipboard!')),
+                            );
+                            if (link.isNotEmpty) {
+                              await launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication);
+                            }
+                          }
+                        },
+                        icon: const Icon(Icons.chat_rounded, size: 17),
+                        label: const Text(
+                          'WhatsApp Approve',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF16A34A),
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -3515,17 +3715,17 @@ class _MakeOrderScreenState extends State<MakeOrderScreen> {
               const Text('Order Timeline', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
               const SizedBox(height: 12),
               _TimelineStepRow(
-                title: 'Order Confirmed',
-                subtitle: '${_fmtDateTimeShort(now)} • Your order has been confirmed.',
-                isDone: true,
-                isActive: false,
+                title: 'Order Pending',
+                subtitle: '${_fmtDateTimeShort(now)} • Waiting for partner approval via link.',
+                isDone: false,
+                isActive: true,
                 showLine: true,
               ),
               const _TimelineStepRow(
-                title: 'Order Processing',
-                subtitle: 'We are processing your order.',
+                title: 'Partner Approval',
+                subtitle: 'Stock will be deducted after partner approves.',
                 isDone: false,
-                isActive: true,
+                isActive: false,
                 showLine: true,
               ),
               const _TimelineStepRow(
@@ -3640,6 +3840,7 @@ class _MakeOrderScreenState extends State<MakeOrderScreen> {
                     _selectedPartner = null;
                     _confirmedOrderId = null;
                     _confirmedOrderNumber = null;
+                    _confirmedApprovalUrl = null;
                     _currentStep = 0;
                   });
                 },

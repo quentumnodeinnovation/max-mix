@@ -1,32 +1,109 @@
 @extends('layouts.app')
 
-@section('title', 'System Settings & Plugins | REDYON Enterprise')
+@php
+    $activeSection = ($section ?? 'google') === 'rules' ? 'rules' : 'google';
+    $pageLabel = $activeSection === 'rules' ? 'Radius & Operational Rules' : 'Google API Settings';
+@endphp
+
+@section('title', $pageLabel . ' | REDYON Enterprise')
+@section('breadcrumb', 'Settings / ' . $pageLabel)
+@section('page_title', $pageLabel)
+
+@section('sub_header')
+    <section class="profile-sub-toolbar" aria-label="{{ $pageLabel }} Toolbar">
+        <div class="profile-toolbar-container">
+            <div class="profile-toolbar-left">
+                <h1 class="profile-toolbar-title">{{ $pageLabel }}</h1>
+            </div>
+            <div class="profile-toolbar-right" style="display:flex;gap:8px;align-items:center;">
+                <a href="{{ route('dashboard') }}" class="btn btn-outline btn-sm" style="border-radius:2px;font-weight:700;">Dashboard</a>
+                <button type="submit" form="settingsForm" class="btn btn-primary btn-sm" style="border-radius:2px;font-weight:700;display:inline-flex;align-items:center;gap:5px;">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+                        <polyline points="17 21 17 13 7 13 7 21"/>
+                        <polyline points="7 3 7 8 15 8"/>
+                    </svg>
+                    <span>Save Settings</span>
+                </button>
+            </div>
+        </div>
+    </section>
+@endsection
 
 @section('content')
-<div class="content-container" style="max-width: 1040px; margin: 0 auto; padding: 24px 20px 48px;">
-    <!-- Page Header -->
-    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 24px;">
-        <div>
-            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px;">
-                <span style="font-size: 26px;">⚙️</span>
-                <h1 style="font-size: 24px; font-weight: 800; color: #0F172A; margin: 0; letter-spacing: -0.5px;">System Settings & Plugins</h1>
-                <span class="badge" style="background: #EEF2F6; color: #475569; font-weight: 700; font-size: 11px; padding: 3px 8px; border-radius: 6px;">Admin Only</span>
-            </div>
-            <p style="color: #64748B; font-size: 14px; margin: 0;">Configure Google Maps suggestions plugin, operational rules, and enterprise parameters.</p>
-        </div>
-    </div>
+<style>
+.set-card {
+    background: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    border-top: 3px solid #2563EB;
+    border-radius: 2px;
+    overflow: hidden;
+    max-width: 920px;
+}
+.set-card-head {
+    padding: 16px 20px;
+    background: #F8FAFC;
+    border-bottom: 1px solid #E2E8F0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.set-card-body {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+.set-input {
+    width: 100%;
+    height: 40px;
+    padding: 0 12px;
+    border: 1px solid #CBD5E1;
+    border-radius: 2px;
+    font-size: 13.5px;
+    color: #0F172A;
+    background: #FFFFFF;
+    box-sizing: border-box;
+    outline: none;
+}
+.set-input:focus {
+    border-color: #2563EB;
+}
+.set-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 800;
+    color: #1E293B;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    margin-bottom: 6px;
+}
+.set-help {
+    display: block;
+    font-size: 11.5px;
+    color: #64748B;
+    margin-top: 5px;
+}
+.set-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 2px;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+}
+</style>
 
-    @if (session('status'))
-        <div style="background: #ECFDF5; border: 1px solid #A7F3D0; color: #065F46; padding: 14px 18px; border-radius: 10px; margin-bottom: 24px; display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 600;">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6L9 17l-5-5"/></svg>
-            <span>{{ session('status') }}</span>
-        </div>
-    @endif
-
+<div style="display:flex;flex-direction:column;gap:14px;">
     @if ($errors->any())
-        <div style="background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; padding: 14px 18px; border-radius: 10px; margin-bottom: 24px; font-size: 14px;">
-            <div style="font-weight: 700; margin-bottom: 6px;">Please correct the following errors:</div>
-            <ul style="margin: 0; padding-left: 20px;">
+        <div style="max-width:920px;background:#FEF2F2;border:1px solid #FCA5A5;color:#991B1B;padding:12px 16px;border-radius:2px;font-size:13px;">
+            <div style="font-weight:800;margin-bottom:4px;">Please fix the following:</div>
+            <ul style="margin:0;padding-left:18px;">
                 @foreach ($errors->all() as $error)
                     <li>{{ $error }}</li>
                 @endforeach
@@ -36,260 +113,180 @@
 
     <form method="POST" action="{{ route('settings.update') }}" id="settingsForm">
         @csrf
+        <input type="hidden" name="section" value="{{ $activeSection }}">
 
-        <!-- Plugin Card: Google Maps & Places Suggestions -->
-        <div class="card" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px; box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04); margin-bottom: 28px; overflow: hidden;">
-            <div style="padding: 20px 24px; border-bottom: 1px solid #F1F5F9; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; background: linear-gradient(to right, #F8FAFC, #FFFFFF);">
-                <div style="display: flex; align-items: center; gap: 12px;">
-                    <div style="width: 44px; height: 44px; border-radius: 10px; background: #EEF2FF; display: flex; align-items: center; justify-content: center; font-size: 22px; color: #4F46E5;">
-                        🗺️
+        @if ($activeSection === 'google')
+            <!-- Google Maps & Places API Card -->
+            <div class="set-card">
+                <div class="set-card-head">
+                    <div style="display:flex;align-items:center;gap:12px;">
+                        <div style="width:38px;height:38px;border-radius:2px;border:1px solid #BFDBFE;background:#EFF6FF;color:#1D4ED8;display:grid;place-items:center;flex-shrink:0;">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                        </div>
+                        <div>
+                            <h2 style="font-size:15.5px;font-weight:800;color:#0F172A;margin:0;">Google Maps &amp; Places API</h2>
+                            <span style="font-size:12px;color:#64748B;">Live auto-suggest for shops, addresses &amp; coordinates</span>
+                        </div>
                     </div>
-                    <div>
-                        <h2 style="font-size: 17px; font-weight: 800; color: #0F172A; margin: 0 0 2px 0;">Google Maps & Places Suggestion Plugin</h2>
-                        <span style="font-size: 13px; color: #64748B;">Live auto-suggest for shops, addresses & coordinates in distributor onboarding</span>
-                    </div>
-                </div>
 
-                <div>
                     @if (!empty($googleKey))
-                        <span style="display: inline-flex; align-items: center; gap: 6px; background: #DCFCE7; color: #15803D; font-size: 12px; font-weight: 700; padding: 5px 12px; border-radius: 20px; border: 1px solid #86EFAC;">
-                            <span style="width: 8px; height: 8px; border-radius: 50%; background: #16A34A;"></span>
-                            Plugin Active (Places API New)
-                        </span>
+                        <span class="set-badge" style="background:#ECFDF5;color:#15803D;border:1px solid #86EFAC;">Active</span>
                     @else
-                        <span style="display: inline-flex; align-items: center; gap: 6px; background: #FEF3C7; color: #B45309; font-size: 12px; font-weight: 700; padding: 5px 12px; border-radius: 20px; border: 1px solid #FDE68A;">
-                            <span style="width: 8px; height: 8px; border-radius: 50%; background: #D97706;"></span>
-                            Not Configured
-                        </span>
+                        <span class="set-badge" style="background:#FFFBEB;color:#B45309;border:1px solid #FCD34D;">Not Configured</span>
                     @endif
                 </div>
-            </div>
 
-            <div style="padding: 24px;">
-                <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 14px 18px; margin-bottom: 22px; font-size: 13px; color: #475569; line-height: 1.5;">
-                    <strong style="color: #0F172A;">💡 Key Storage Note:</strong> 
-                    This API key is stored securely in the database table (<code style="background: #E2E8F0; padding: 2px 6px; border-radius: 4px; font-family: monospace; font-size: 12px;">app_settings</code>). 
-                    You do <strong>not</strong> need to edit server <code style="background: #E2E8F0; padding: 2px 6px; border-radius: 4px; font-family: monospace; font-size: 12px;">.env</code> files. 
-                    Changes made here take effect immediately across all distributor onboarding forms.
-                </div>
+                <div class="set-card-body">
+                    <div style="background:#F8FAFC;border:1px solid #CBD5E1;border-radius:2px;padding:11px 14px;font-size:12.5px;color:#475569;">
+                        API key is stored securely in <code style="background:#E2E8F0;padding:1px 5px;border-radius:2px;font-size:11.5px;">app_settings</code> table — no <code style="background:#E2E8F0;padding:1px 5px;border-radius:2px;font-size:11.5px;">.env</code> edits needed.
+                    </div>
 
-                <!-- API Key Input -->
-                <div style="margin-bottom: 20px;">
-                    <label for="google_maps_api_key" style="display: block; font-size: 13px; font-weight: 700; color: #1E293B; margin-bottom: 8px;">
-                        Google Places API Key (Places API New)
-                    </label>
-                    <div style="display: flex; gap: 10px; align-items: center;">
-                        <div style="position: relative; flex: 1;">
-                            <input 
-                                type="password" 
-                                id="google_maps_api_key" 
-                                name="google_maps_api_key" 
-                                value="{{ old('google_maps_api_key', $googleKey) }}" 
-                                placeholder="AIzaSy..." 
-                                autocomplete="off"
-                                spellcheck="false"
-                                style="width: 100%; padding: 10px 42px 10px 14px; border: 1px solid #CBD5E1; border-radius: 8px; font-family: monospace; font-size: 14px; color: #0F172A; background: #FFFFFF; outline: none; transition: border-color 0.2s;"
-                                onfocus="this.style.borderColor='#3B82F6'" 
-                                onblur="this.style.borderColor='#CBD5E1'"
-                            >
-                            <button 
-                                type="button" 
-                                onclick="toggleKeyVisibility()" 
-                                id="toggleEyeBtn" 
-                                title="Show / Hide API Key"
-                                style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: #64748B; padding: 4px;"
-                            >
-                                👁️
+                    <div>
+                        <label for="google_maps_api_key" class="set-label">Google Places API Key (Places API New)</label>
+                        <div style="display:flex;gap:8px;align-items:center;">
+                            <div style="position:relative;flex:1;">
+                                <input type="password"
+                                       id="google_maps_api_key"
+                                       name="google_maps_api_key"
+                                       value="{{ old('google_maps_api_key', $googleKey) }}"
+                                       placeholder="AIzaSy..."
+                                       autocomplete="off"
+                                       spellcheck="false"
+                                       class="set-input"
+                                       style="font-family:monospace;padding-right:42px;">
+                                <button type="button"
+                                        onclick="toggleKeyVisibility()"
+                                        id="toggleEyeBtn"
+                                        title="Show / Hide API Key"
+                                        style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:0;cursor:pointer;color:#64748B;font-size:13px;font-weight:700;">
+                                    Show
+                                </button>
+                            </div>
+                            <button type="button"
+                                    id="btnLiveTest"
+                                    onclick="testApiKey()"
+                                    style="height:40px;padding:0 16px;border:1px solid #CBD5E1;border-radius:2px;background:#F8FAFC;color:#0F172A;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;">
+                                Test Connection
                             </button>
                         </div>
-                        <button 
-                            type="button" 
-                            id="btnLiveTest" 
-                            onclick="testApiKey()" 
-                            style="background: #F1F5F9; border: 1px solid #CBD5E1; color: #1E293B; font-weight: 700; font-size: 13px; padding: 10px 16px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 6px; white-space: nowrap; transition: all 0.2s;"
-                            onmouseover="this.style.background='#E2E8F0'" 
-                            onmouseout="this.style.background='#F1F5F9'"
-                        >
-                            <span>⚡ Test Connection</span>
-                        </button>
+                        <span class="set-help">Ensure Google Cloud Console has <strong>Places API (New)</strong> enabled and billing linked.</span>
                     </div>
-                    <span style="display: block; font-size: 12px; color: #64748B; margin-top: 6px;">
-                        Ensure Google Cloud Console has <strong>Places API (New)</strong> enabled and billing linked.
-                    </span>
-                </div>
 
-                <!-- Live Test Results Box -->
-                <div id="testResultBox" style="display: none; margin-bottom: 22px; padding: 16px; border-radius: 10px; font-size: 13px;"></div>
+                    <div id="testResultBox" style="display:none;padding:12px 14px;border-radius:2px;font-size:12.5px;"></div>
 
-                <!-- Enable/Disable Switch -->
-                <div style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px;">
-                    <input 
-                        type="checkbox" 
-                        id="google_places_enabled" 
-                        name="google_places_enabled" 
-                        value="1" 
-                        {{ $googlePlacesEnabled ? 'checked' : '' }} 
-                        style="width: 18px; height: 18px; cursor: pointer; accent-color: #2563EB;"
-                    >
-                    <label for="google_places_enabled" style="font-size: 13px; font-weight: 600; color: #1E293B; cursor: pointer; margin: 0;">
-                        Enable Live Google Places Shop Auto-Suggestions in User & Distributor Creation Wizard
+                    <label style="display:flex;align-items:center;gap:10px;padding:12px 14px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:2px;cursor:pointer;">
+                        <input type="checkbox"
+                               id="google_places_enabled"
+                               name="google_places_enabled"
+                               value="1"
+                               {{ $googlePlacesEnabled ? 'checked' : '' }}
+                               style="width:16px;height:16px;cursor:pointer;accent-color:#2563EB;">
+                        <span style="font-size:13px;font-weight:600;color:#1E293B;">Enable Live Google Places Shop Auto-Suggestions</span>
                     </label>
                 </div>
             </div>
-        </div>
-
-        <!-- General Operational Rules Card -->
-        <div class="card" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px; box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04); margin-bottom: 28px; overflow: hidden;">
-            <div style="padding: 20px 24px; border-bottom: 1px solid #F1F5F9; background: linear-gradient(to right, #F8FAFC, #FFFFFF);">
-                <div style="display: flex; align-items: center; gap: 12px;">
-                    <div style="width: 44px; height: 44px; border-radius: 10px; background: #FEF3C7; display: flex; align-items: center; justify-content: center; font-size: 22px; color: #D97706;">
-                        🛡️
+        @else
+            <!-- Radius & Operational Rules Card -->
+            <div class="set-card">
+                <div class="set-card-head">
+                    <div style="display:flex;align-items:center;gap:12px;">
+                        <div style="width:38px;height:38px;border-radius:2px;border:1px solid #FCD34D;background:#FFFBEB;color:#B45309;display:grid;place-items:center;flex-shrink:0;">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
+                        </div>
+                        <div>
+                            <h2 style="font-size:15.5px;font-weight:800;color:#0F172A;margin:0;">Radius &amp; Operational Rules</h2>
+                            <span style="font-size:12px;color:#64748B;">Territory conflict protection distance &amp; enterprise brand parameters</span>
+                        </div>
                     </div>
-                    <div>
-                        <h2 style="font-size: 17px; font-weight: 800; color: #0F172A; margin: 0 0 2px 0;">Operational & Territory Rules</h2>
-                        <span style="font-size: 13px; color: #64748B;">Core business parameters governing distributor and retail agent onboarding</span>
+                </div>
+
+                <div class="set-card-body">
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));gap:16px;">
+                        <div>
+                            <label for="brand_name" class="set-label">Enterprise Brand Name</label>
+                            <input type="text"
+                                   id="brand_name"
+                                   name="brand_name"
+                                   value="{{ old('brand_name', $brandName) }}"
+                                   required
+                                   class="set-input">
+                            <span class="set-help">Used across sidebar, invoices, and welcome briefs.</span>
+                        </div>
+
+                        <div>
+                            <label for="agent_min_distance_m" class="set-label">Partner Conflict Radius (Meters)</label>
+                            <input type="number"
+                                   id="agent_min_distance_m"
+                                   name="agent_min_distance_m"
+                                   value="{{ old('agent_min_distance_m', $minAgentDistance) }}"
+                                   min="50"
+                                   max="50000"
+                                   required
+                                   class="set-input">
+                            <span class="set-help">Minimum gap between retail partners before conflict alert triggers (50m – 50,000m).</span>
+                        </div>
                     </div>
                 </div>
             </div>
-
-            <div style="padding: 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px;">
-                <div>
-                    <label for="brand_name" style="display: block; font-size: 13px; font-weight: 700; color: #1E293B; margin-bottom: 8px;">
-                        Enterprise Brand Name
-                    </label>
-                    <input 
-                        type="text" 
-                        id="brand_name" 
-                        name="brand_name" 
-                        value="{{ old('brand_name', $brandName) }}" 
-                        required 
-                        style="width: 100%; padding: 10px 14px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 14px; color: #0F172A; background: #FFFFFF; outline: none;"
-                    >
-                    <span style="display: block; font-size: 12px; color: #64748B; margin-top: 6px;">Used across sidebar, invoices, and distributor welcome briefs.</span>
-                </div>
-
-                <div>
-                    <label for="agent_min_distance_m" style="display: block; font-size: 13px; font-weight: 700; color: #1E293B; margin-bottom: 8px;">
-                        Agent Conflict Protection Distance (Meters)
-                    </label>
-                    <input 
-                        type="number" 
-                        id="agent_min_distance_m" 
-                        name="agent_min_distance_m" 
-                        value="{{ old('agent_min_distance_m', $minAgentDistance) }}" 
-                        min="50" 
-                        max="50000" 
-                        step="50" 
-                        required 
-                        style="width: 100%; padding: 10px 14px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 14px; color: #0F172A; background: #FFFFFF; outline: none;"
-                    >
-                    <span style="display: block; font-size: 12px; color: #64748B; margin-top: 6px;">Minimum distance (e.g., 500m) required between competing retail agents.</span>
-                </div>
-            </div>
-        </div>
-
-        <!-- Submit Button -->
-        <div style="display: flex; justify-content: flex-end; gap: 12px;">
-            <a href="{{ route('dashboard') }}" style="display: inline-flex; align-items: center; padding: 11px 20px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 14px; font-weight: 700; color: #475569; text-decoration: none; background: #FFFFFF;">
-                Cancel
-            </a>
-            <button type="submit" style="display: inline-flex; align-items: center; gap: 8px; padding: 11px 26px; border: none; border-radius: 8px; font-size: 14px; font-weight: 700; color: #FFFFFF; background: #2563EB; cursor: pointer; box-shadow: 0 2px 6px rgba(37, 99, 235, 0.3);">
-                <span>💾 Save Settings</span>
-            </button>
-        </div>
+        @endif
     </form>
 </div>
+@endsection
 
+@push('scripts')
 <script>
 function toggleKeyVisibility() {
     const input = document.getElementById('google_maps_api_key');
     const btn = document.getElementById('toggleEyeBtn');
-    if (input.type === 'password') {
-        input.type = 'text';
-        btn.textContent = '🔒';
-    } else {
-        input.type = 'password';
-        btn.textContent = '👁️';
-    }
+    if (!input || !btn) return;
+    const isPwd = input.type === 'password';
+    input.type = isPwd ? 'text' : 'password';
+    btn.textContent = isPwd ? 'Hide' : 'Show';
 }
 
 async function testApiKey() {
-    const keyInput = document.getElementById('google_maps_api_key');
-    const key = keyInput.value.trim();
-    const resultBox = document.getElementById('testResultBox');
-    const testBtn = document.getElementById('btnLiveTest');
+    const input = document.getElementById('google_maps_api_key');
+    const btn = document.getElementById('btnLiveTest');
+    const box = document.getElementById('testResultBox');
+    if (!input || !btn || !box) return;
 
-    if (!key) {
-        resultBox.style.display = 'block';
-        resultBox.style.background = '#FEF2F2';
-        resultBox.style.border = '1px solid #FECACA';
-        resultBox.style.color = '#991B1B';
-        resultBox.innerHTML = '<strong>⚠️ Please enter an API key to test.</strong>';
-        return;
-    }
-
-    testBtn.disabled = true;
-    testBtn.innerHTML = '<span>⏳ Testing Google API...</span>';
-    resultBox.style.display = 'block';
-    resultBox.style.background = '#F0F9FF';
-    resultBox.style.border = '1px solid #BAE6FD';
-    resultBox.style.color = '#0369A1';
-    resultBox.innerHTML = '<span>Connecting to <code>places.googleapis.com/v1/places:searchText</code> with query <em>"royal collection salem"</em>...</span>';
+    btn.disabled = true;
+    btn.textContent = 'Testing...';
+    box.style.display = 'none';
 
     try {
-        const response = await fetch("{{ route('settings.test-google-key') }}", {
+        const res = await fetch(@json(route('settings.test-google-key')), {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                'Accept': 'application/json',
             },
-            body: JSON.stringify({
-                api_key: key,
-                query: 'royal collection salem'
-            })
+            body: JSON.stringify({ api_key: input.value.trim() }),
         });
-
-        const data = await response.json();
-
-        if (response.ok && data.status === 'success') {
-            resultBox.style.background = '#ECFDF5';
-            resultBox.style.border = '1px solid #A7F3D0';
-            resultBox.style.color = '#065F46';
-            
-            let placesHtml = '<ul style="margin: 8px 0 0; padding-left: 18px; font-size: 12px;">';
-            (data.places || []).slice(0, 3).forEach(p => {
-                placesHtml += `<li><strong>${p.name}</strong> - <span style="color:#475569;">${p.address}</span></li>`;
-            });
-            placesHtml += '</ul>';
-
-            resultBox.innerHTML = `
-                <div style="display: flex; align-items: center; gap: 8px; font-weight: 700;">
-                    <span style="font-size: 16px;">✅</span>
-                    <span>${data.message}</span>
-                </div>
-                ${placesHtml}
-            `;
+        const data = await res.json();
+        box.style.display = 'block';
+        if (res.ok && data.status === 'success') {
+            box.style.background = '#ECFDF5';
+            box.style.border = '1px solid #86EFAC';
+            box.style.color = '#065F46';
+            box.textContent = data.message || 'Google Places API key is valid and working!';
         } else {
-            resultBox.style.background = '#FEF2F2';
-            resultBox.style.border = '1px solid #FECACA';
-            resultBox.style.color = '#991B1B';
-            resultBox.innerHTML = `
-                <div style="display: flex; align-items: center; gap: 8px; font-weight: 700;">
-                    <span style="font-size: 16px;">❌</span>
-                    <span>Connection Failed</span>
-                </div>
-                <div style="margin-top: 6px; font-size: 12px; font-family: monospace;">${data.message || 'Unknown error'}</div>
-            `;
+            box.style.background = '#FEF2F2';
+            box.style.border = '1px solid #FCA5A5';
+            box.style.color = '#991B1B';
+            box.textContent = data.message || 'Connection test failed.';
         }
-    } catch (err) {
-        resultBox.style.background = '#FEF2F2';
-        resultBox.style.border = '1px solid #FECACA';
-        resultBox.style.color = '#991B1B';
-        resultBox.innerHTML = `<strong>Network Error:</strong> ${err.message}`;
+    } catch (e) {
+        box.style.display = 'block';
+        box.style.background = '#FEF2F2';
+        box.style.border = '1px solid #FCA5A5';
+        box.style.color = '#991B1B';
+        box.textContent = 'Network error while testing Google API key.';
     } finally {
-        testBtn.disabled = false;
-        testBtn.innerHTML = '<span>⚡ Test Connection</span>';
+        btn.disabled = false;
+        btn.textContent = 'Test Connection';
     }
 }
 </script>
-@endsection
+@endpush

@@ -1,8 +1,64 @@
 @extends('layouts.app')
 
+@push('styles')
+<style>
+.profile-sharp .card,
+.profile-sharp .profile-account-card,
+.profile-sharp .btn,
+.profile-sharp .auth-input,
+.profile-sharp .form-readonly-badge-input,
+.profile-sharp .badge,
+.profile-sharp .card-header-icon-wrap,
+.profile-sharp .profile-avatar-frame-wrap,
+.profile-sharp .profile-avatar-preview-img,
+.profile-sharp .profile-dummy-avatar-box,
+.profile-sharp .avatar-remove-btn,
+.profile-sharp .password-toggle-btn,
+.profile-sharp .profile-upload-filename,
+.profile-sharp .account-stat-item,
+.profile-sharp .profile-meta-row {
+    border-radius: 2px !important;
+}
+.profile-sharp .card {
+    border: 1px solid #CBD5E1 !important;
+    border-top: 3px solid #2563EB !important;
+    box-shadow: none !important;
+}
+.profile-sharp .card-header {
+    background: #F8FAFC;
+    border-bottom: 1px solid #E2E8F0;
+    padding: 14px 18px;
+}
+.profile-sharp .card-header-icon-wrap {
+    border: 1px solid #BFDBFE;
+    background: #EFF6FF;
+    color: #1D4ED8;
+}
+.profile-sharp .auth-input {
+    border: 1px solid #CBD5E1 !important;
+    height: 40px;
+}
+.profile-sharp .auth-input:focus {
+    border-color: #2563EB !important;
+    box-shadow: none !important;
+}
+.profile-sharp .form-readonly-badge-input {
+    border: 1px solid #CBD5E1;
+    background: #F8FAFC;
+    min-height: 40px;
+}
+.profile-sharp .profile-avatar-frame-wrap {
+    border: 1px solid #CBD5E1 !important;
+    background: #F8FAFC;
+}
+.profile-sharp .dummy-avatar-svg rect {
+    rx: 2px !important;
+}
+</style>
+@endpush
 
 @section('sub_header')
-    <section class="profile-sub-toolbar" aria-label="Profile Page Sub-Toolbar">
+    <section class="profile-sub-toolbar profile-sharp" aria-label="Profile Page Sub-Toolbar">
         <div class="profile-toolbar-container">
             <div class="profile-toolbar-left">
                 <h1 class="profile-toolbar-title">Profile &amp; Security</h1>
@@ -45,6 +101,7 @@
 @endsection
 
 @section('content')
+    <div class="profile-sharp">
     <form method="POST" action="{{ route('profile.update') }}" enctype="multipart/form-data" id="profileForm" novalidate>
         @csrf
         @method('PUT')
@@ -394,6 +451,7 @@
             </div>
         </div>
     </form>
+    </div>
 @endsection
 
 @push('scripts')

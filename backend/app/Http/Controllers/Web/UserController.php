@@ -16,6 +16,27 @@ class UserController extends Controller
 {
     public function index(Request $request): View|JsonResponse
     {
+        if ($request->boolean('autocomplete')) {
+            $qTerm = trim((string) $request->query('q', ''));
+            $items = User::query()
+                ->when($qTerm !== '', function ($q) use ($qTerm) {
+                    $q->where(function ($sub) use ($qTerm) {
+                        $sub->where('name', 'like', "%{$qTerm}%")
+                            ->orWhere('distributor_code', 'like', "%{$qTerm}%")
+                            ->orWhere('district', 'like', "%{$qTerm}%")
+                            ->orWhere('city', 'like', "%{$qTerm}%")
+                            ->orWhere('territory_name', 'like', "%{$qTerm}%")
+                            ->orWhere('phone', 'like', "%{$qTerm}%")
+                            ->orWhere('email', 'like', "%{$qTerm}%");
+                    });
+                })
+                ->orderBy('name')
+                ->limit(10)
+                ->get(['id', 'name', 'distributor_code', 'phone', 'district', 'city', 'territory_name']);
+
+            return response()->json(['items' => $items]);
+        }
+
         $query = User::withCount(['agents', 'trackingSessions'])
             ->withSum('trackingSessions as total_km', 'total_distance_km')
             ->withSum('distributorStocks as stock_units', 'quantity');
@@ -26,6 +47,8 @@ class UserController extends Controller
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('email', 'like', "%{$search}%")
                     ->orWhere('distributor_code', 'like', "%{$search}%")
+                    ->orWhere('district', 'like', "%{$search}%")
+                    ->orWhere('city', 'like', "%{$search}%")
                     ->orWhere('territory_name', 'like', "%{$search}%")
                     ->orWhere('phone', 'like', "%{$search}%");
             });
@@ -45,7 +68,15 @@ class UserController extends Controller
             }
         }
 
-        $users = $query->latest()->paginate(10)->withQueryString();
+        if ($request->filled('from_date')) {
+            $query->whereDate('created_at', '>=', (string) $request->from_date);
+        }
+
+        if ($request->filled('to_date')) {
+            $query->whereDate('created_at', '<=', (string) $request->to_date);
+        }
+
+        $users = $query->latest()->paginate(20)->withQueryString();
 
         if ($request->ajax() || $request->wantsJson()) {
             $html = view('users._rows', compact('users'))->render();
@@ -290,28 +321,39 @@ class UserController extends Controller
             ->with('success', 'Account "' . $user->name . '" updated successfully.');
     }
 
-    public function toggleStatus(Request $request, User $user): RedirectResponse
+    public function toggleStatus(Request $request, User $user): RedirectResponse|\Illuminate\Http\JsonResponse
     {
         if ($redirect = $this->ensureAdmin($request)) {
             return $redirect;
         }
 
         if ($request->user()->id === $user->id) {
+            if ($request->expectsJson()) {
+                return response()->json(['success' => false, 'message' => 'You cannot deactivate your own active session.'], 422);
+            }
             return back()->with('error', 'You cannot deactivate your own active session.');
         }
 
         $user->update(['is_active' => ! $user->is_active]);
+        $msg = 'Allow/Access status updated for ' . $user->name . '.';
 
-        return back()->with('success', 'Allow/Access status updated for ' . $user->name . '.');
+        if ($request->expectsJson()) {
+            return response()->json(['success' => true, 'message' => $msg]);
+        }
+
+        return back()->with('success', $msg);
     }
 
-    public function toggleVerification(Request $request, User $user): RedirectResponse
+    public function toggleVerification(Request $request, User $user): RedirectResponse|\Illuminate\Http\JsonResponse
     {
         if ($redirect = $this->ensureAdmin($request)) {
             return $redirect;
         }
 
         if ($request->user()->id === $user->id) {
+            if ($request->expectsJson()) {
+                return response()->json(['success' => false, 'message' => 'Your own admin account is already verified.'], 422);
+            }
             return back()->with('error', 'Your own admin account is already verified.');
         }
 
@@ -329,13 +371,18 @@ class UserController extends Controller
         }
 
         $user->update($payload);
-
-        return back()->with('success', $nextVerified
+        $msg = $nextVerified
             ? 'Distributor "' . $user->name . '" verified & allowed for mobile app login.'
-            : 'Verification revoked for "' . $user->name . '".');
+            : 'Verification revoked for "' . $user->name . '".';
+
+        if ($request->expectsJson()) {
+            return response()->json(['success' => true, 'message' => $msg]);
+        }
+
+        return back()->with('success', $msg);
     }
 
-    public function regenerateCredentials(Request $request, User $user): RedirectResponse
+    public function regenerateCredentials(Request $request, User $user): RedirectResponse|\Illuminate\Http\JsonResponse
     {
         if ($redirect = $this->ensureAdmin($request)) {
             return $redirect;
@@ -358,8 +405,14 @@ class UserController extends Controller
             'verified_at' => $user->verified_at ?? now(),
         ]);
 
+        $msg = 'Password updated for ' . $user->name . ' (' . strtoupper($code) . ').';
+
+        if ($request->expectsJson()) {
+            return response()->json(['success' => true, 'message' => $msg]);
+        }
+
         return redirect()->route('users.index')
-            ->with('success', 'Fresh Distributor ID & Password generated and verified for "' . $user->name . '".')
+            ->with('success', $msg)
             ->with('generated_credentials', [
                 'name' => $user->name,
                 'email' => $user->email,
@@ -371,21 +424,29 @@ class UserController extends Controller
             ]);
     }
 
-    public function destroy(Request $request, User $user): RedirectResponse
+    public function destroy(Request $request, User $user): RedirectResponse|\Illuminate\Http\JsonResponse
     {
         if ($redirect = $this->ensureAdmin($request)) {
             return $redirect;
         }
 
         if ($request->user()->id === $user->id) {
+            if ($request->expectsJson()) {
+                return response()->json(['success' => false, 'message' => 'You cannot delete your own logged-in account.'], 422);
+            }
             return back()->with('error', 'You cannot delete your own logged-in account.');
         }
 
         $name = $user->name;
         $user->delete();
+        $msg = 'User "' . $name . '" deleted.';
+
+        if ($request->expectsJson()) {
+            return response()->json(['success' => true, 'message' => $msg]);
+        }
 
         return redirect()->route('users.index')
-            ->with('success', 'User "' . $name . '" deleted.');
+            ->with('success', $msg);
     }
 
     public function updateTarget(Request $request, User $user): RedirectResponse
@@ -484,14 +545,14 @@ class UserController extends Controller
         $existingNumbers = User::whereNotNull('distributor_code')
             ->pluck('distributor_code')
             ->map(function (string $code) {
-                return preg_match('/(?:RD|MM)-DIST-(\d+)/i', $code, $m) ? (int) $m[1] : 0;
+                return preg_match('/^RD-AREA-(\d+)$/i', $code, $m) ? (int) $m[1] : 0;
             })
             ->all();
 
         $next = empty($existingNumbers) ? 1 : (max($existingNumbers) + 1);
 
         do {
-            $candidate = sprintf('RD-DIST-%02d', $next);
+            $candidate = sprintf('RD-AREA-%02d', $next);
             $next++;
         } while (User::where('distributor_code', $candidate)->exists());
 

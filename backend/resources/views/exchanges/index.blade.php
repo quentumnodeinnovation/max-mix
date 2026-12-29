@@ -3,7 +3,7 @@
 @php
     $activeTab = strtolower($tab ?? ($status ?? 'all'));
     $tabTitle = match($activeTab) {
-        'pending' => 'Pending for Exchange',
+        'pending' => 'Pending Stock',
         'available', 'approved' => 'Exchange Available',
         'sales' => 'Exchange Sales',
         default => 'Stock Exchanges',
@@ -29,132 +29,157 @@
             <div class="profile-toolbar-right">
                 <button
                     type="button"
-                    class="btn btn-outline btn-sm filter-toggle-btn {{ $hasExFilters ? 'is-active' : '' }}"
                     id="exFilterToggleBtn"
                     aria-expanded="{{ $hasExFilters ? 'true' : 'false' }}"
                     aria-controls="exFilterDrawer"
+                    style="display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 13px;border-radius:2px;border:1px solid {{ $hasExFilters ? '#0F172A' : '#CBD5E1' }};background:{{ $hasExFilters ? '#0F172A' : '#FFFFFF' }};color:{{ $hasExFilters ? '#FFFFFF' : '#0F172A' }};font-size:12.5px;font-weight:700;cursor:pointer;"
                 >
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
                     </svg>
-                    <span>Filters</span>
-                    @if ($hasExFilters)
-                        <span class="filter-badge-dot"></span>
-                    @endif
-                    <svg class="filter-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                        <polyline points="6 9 12 15 18 9"/>
-                    </svg>
+                    <span>Filter</span>
                 </button>
             </div>
-        </div>
-
-        <div class="filter-drawer {{ $hasExFilters ? 'is-open' : '' }}" id="exFilterDrawer" style="overflow:visible !important;">
-            <form method="GET" action="{{ route('exchanges.index') }}" class="filter-drawer-form">
-                <input type="hidden" name="tab" value="{{ $activeTab }}">
-                <div class="filter-fields-row" style="flex-wrap:wrap;align-items:center;">
-                    <div class="filter-input-wrap" style="max-width:210px;">
-                        <svg class="filter-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <circle cx="11" cy="11" r="8"/>
-                            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-                        </svg>
-                        <input type="search" name="search" value="{{ $search }}" placeholder="Search EXG code..." class="form-control">
-                    </div>
-
-                    <div style="position:relative;min-width:225px;">
-                        <input type="hidden" name="distributor_id" id="exDistIdInput" value="{{ ($distributorId ?? 0) > 0 ? $distributorId : 0 }}">
-                        <div style="position:relative;">
-                            <input type="text"
-                                   id="exDistSearchInput"
-                                   class="form-control"
-                                   autocomplete="off"
-                                   value="{{ $selDistLabel }}"
-                                   placeholder="Distributor name, phone, address..."
-                                   style="width:100%;padding-right:30px;background:#fff;"
-                                   onfocus="onExDistFocus()"
-                                   oninput="onExDistInput()">
-                            <button type="button"
-                                    id="exDistClearBtn"
-                                    onclick="clearExDist()"
-                                    title="Clear Distributor"
-                                    style="display:{{ $selDistLabel ? 'block' : 'none' }};position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:#E2E8F0;color:#475569;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:12px;line-height:1;">&times;</button>
-                        </div>
-                        <div id="exDistDropdown"
-                             style="display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:65;background:#fff;border:1px solid #CBD5E1;border-radius:12px;box-shadow:0 16px 36px -8px rgba(15,23,42,0.18);max-height:220px;overflow-y:auto;"></div>
-                    </div>
-
-                    <select name="status" class="filter-select">
-                        <option value="all" {{ $status === 'all' ? 'selected' : '' }}>All Statuses</option>
-                        <option value="pending" {{ $status === 'pending' ? 'selected' : '' }}>1. Pending (D1 Places Stock)</option>
-                        <option value="approved" {{ in_array($status, ['available', 'approved'], true) ? 'selected' : '' }}>2. Approved (Admin Approved)</option>
-                        <option value="deal_done" {{ $status === 'deal_done' ? 'selected' : '' }}>3. Deal Done (D1 &amp; D2)</option>
-                        <option value="final" {{ $status === 'final' ? 'selected' : '' }}>4. Final (Admin Final Approval)</option>
-                        <option value="dispatched" {{ $status === 'dispatched' ? 'selected' : '' }}>5. Dispatched (D1 Shipped)</option>
-                        <option value="delivered" {{ $status === 'delivered' ? 'selected' : '' }}>6. Delivered (D2 Confirmed)</option>
-                        <option value="hold" {{ $status === 'hold' ? 'selected' : '' }}>Hold</option>
-                        <option value="delayed" {{ $status === 'delayed' ? 'selected' : '' }}>Delayed</option>
-                        <option value="rejected" {{ $status === 'rejected' ? 'selected' : '' }}>Rejected</option>
-                        <option value="cancelled" {{ $status === 'cancelled' ? 'selected' : '' }}>Cancelled</option>
-                    </select>
-
-                    <div style="display:flex;align-items:center;gap:6px;">
-                        <input type="date" name="from_date" value="{{ $fromDate ?? '' }}" class="form-control" title="From Date" style="width:148px;background:#fff;">
-                        <span style="font-size:12px;color:#64748B;font-weight:700;">to</span>
-                        <input type="date" name="to_date" value="{{ $toDate ?? '' }}" class="form-control" title="To Date" style="width:148px;background:#fff;">
-                    </div>
-
-                    <div style="display:flex;gap:8px;">
-                        <button type="submit" class="btn btn-primary btn-sm">Apply Filters</button>
-                        @if ($hasExFilters)
-                            <a href="{{ route('exchanges.index', ['tab' => $activeTab]) }}" class="btn btn-outline btn-sm">Reset</a>
-                        @endif
-                    </div>
-                </div>
-            </form>
         </div>
     </section>
 @endsection
 
 @section('content')
-<div style="display:flex;flex-direction:column;gap:18px;">
+<style>
+.ex-collapse-panel {
+    position: relative;
+    z-index: 60;
+    overflow: hidden;
+    max-height: 0;
+    opacity: 0;
+    margin-bottom: 0;
+    padding: 0 18px;
+    background: #FFFFFF;
+    border: 1px solid transparent;
+    border-top: 3px solid transparent;
+    border-radius: 2px;
+    transform: translateY(-6px);
+    pointer-events: none;
+    transition: max-height 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease, transform 0.28s ease, padding 0.28s ease, border-color 0.24s ease, margin-bottom 0.28s ease;
+}
+.ex-collapse-panel.is-open {
+    overflow: visible !important;
+    max-height: 420px;
+    opacity: 1;
+    padding: 16px 18px 18px;
+    border-color: #CBD5E1;
+    border-top: 3px solid #2563EB;
+    margin-bottom: 4px;
+    transform: translateY(0);
+    pointer-events: auto;
+}
+.ex-filter-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 12px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid #F1F5F9;
+}
+.ex-filter-grid {
+    display: grid;
+    grid-template-columns: minmax(150px, 1fr) minmax(200px, 1.3fr) minmax(155px, 1fr) 145px 145px auto;
+    gap: 8px;
+    align-items: center;
+}
+@media (max-width: 1100px) {
+    .ex-filter-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+.ex-filter-ctrl {
+    width: 100%;
+    height: 40px;
+    padding: 0 12px;
+    border: 1px solid #CBD5E1;
+    border-radius: 2px;
+    font-size: 13px;
+    color: #0F172A;
+    background: #FFFFFF;
+    box-sizing: border-box;
+    outline: none;
+}
+.ex-filter-ctrl:focus {
+    border-color: #2563EB;
+}
+</style>
+
+<div style="display:flex;flex-direction:column;gap:14px;">
+    <!-- Order-List Style Collapsible Filter Panel -->
+    <div class="ex-collapse-panel {{ $hasExFilters ? 'is-open' : '' }}" id="exFilterDrawer">
+        <div class="ex-filter-head">
+            <span style="font-size:13px;font-weight:800;color:#0F172A;">Filter {{ $tabTitle }}</span>
+            <button type="button" onclick="toggleExFilterPanel(false)" style="border:1px solid #CBD5E1;background:#FFFFFF;color:#334155;height:26px;padding:0 10px;border-radius:2px;font-size:11.5px;font-weight:700;cursor:pointer;">Close</button>
+        </div>
+        <form method="GET" action="{{ route('exchanges.index') }}">
+            <input type="hidden" name="tab" value="{{ $activeTab }}">
+            <div class="ex-filter-grid">
+                <input type="search" name="search" value="{{ $search }}" placeholder="Search EXG code..." class="ex-filter-ctrl">
+
+                <div style="position:relative;">
+                    <input type="hidden" name="distributor_id" id="exDistIdInput" value="{{ ($distributorId ?? 0) > 0 ? $distributorId : 0 }}">
+                    <input type="text"
+                           id="exDistSearchInput"
+                           class="ex-filter-ctrl"
+                           autocomplete="off"
+                           value="{{ $selDistLabel }}"
+                           placeholder="Search distributor..."
+                           style="padding-right:28px;"
+                           onfocus="onExDistFocus()"
+                           oninput="onExDistInput()">
+                    <button type="button"
+                            id="exDistClearBtn"
+                            onclick="clearExDist()"
+                            title="Clear Distributor"
+                            style="display:{{ $selDistLabel ? 'block' : 'none' }};position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:#E2E8F0;color:#475569;width:20px;height:20px;border-radius:2px;cursor:pointer;font-size:12px;line-height:1;">&times;</button>
+                    <div id="exDistDropdown"
+                         style="display:none;position:absolute;left:0;min-width:290px;width:100%;top:calc(100% + 4px);z-index:90;background:#fff;border:1px solid #CBD5E1;border-radius:2px;box-shadow:0 16px 36px -8px rgba(15,23,42,0.18);max-height:240px;overflow-y:auto;"></div>
+                </div>
+
+                <select name="status" class="ex-filter-ctrl" style="padding-right:34px;">
+                    <option value="all" {{ $status === 'all' ? 'selected' : '' }}>All Statuses</option>
+                    <option value="pending" {{ $status === 'pending' ? 'selected' : '' }}>Pending</option>
+                    <option value="approved" {{ in_array($status, ['available', 'approved'], true) ? 'selected' : '' }}>Approved</option>
+                    <option value="deal_done" {{ $status === 'deal_done' ? 'selected' : '' }}>Deal Done</option>
+                    <option value="final" {{ $status === 'final' ? 'selected' : '' }}>Final</option>
+                    <option value="packing" {{ $status === 'packing' ? 'selected' : '' }}>Packing</option>
+                    <option value="dispatched" {{ $status === 'dispatched' ? 'selected' : '' }}>Dispatched</option>
+                    <option value="delivered" {{ $status === 'delivered' ? 'selected' : '' }}>Delivered</option>
+                    <option value="hold" {{ $status === 'hold' ? 'selected' : '' }}>Hold</option>
+                    <option value="delayed" {{ $status === 'delayed' ? 'selected' : '' }}>Delayed</option>
+                    <option value="rejected" {{ $status === 'rejected' ? 'selected' : '' }}>Rejected</option>
+                    <option value="cancelled" {{ $status === 'cancelled' ? 'selected' : '' }}>Cancelled</option>
+                </select>
+
+                <input type="date" name="from_date" value="{{ $fromDate ?? '' }}" class="ex-filter-ctrl" title="From Date">
+                <input type="date" name="to_date" value="{{ $toDate ?? '' }}" class="ex-filter-ctrl" title="To Date">
+
+                <div style="display:flex;gap:6px;white-space:nowrap;">
+                    <button type="submit" style="display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 16px;border:0;border-radius:2px;background:#0F172A;color:#FFFFFF;font-size:12.5px;font-weight:700;cursor:pointer;">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+                        Apply Filter
+                    </button>
+                    @if ($hasExFilters)
+                        <a href="{{ route('exchanges.index', ['tab' => $activeTab]) }}" style="display:inline-flex;align-items:center;height:40px;padding:0 12px;border:1px solid #CBD5E1;border-radius:2px;background:#FFFFFF;color:#334155;font-size:12.5px;font-weight:700;text-decoration:none;">Reset</a>
+                    @endif
+                </div>
+            </div>
+        </form>
+    </div>
+
     @if ($errors->any())
-        <div style="background:#FEF2F2;border:1px solid #FECACA;color:#991B1B;padding:12px 16px;border-radius:10px;font-size:13px;">
+        <div style="background:#FEF2F2;border:1px solid #FCA5A5;color:#991B1B;padding:10px 14px;border-radius:2px;font-size:13px;">
             {{ $errors->first() }}
         </div>
     @endif
 
-    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(145px, 1fr));gap:12px;">
-        <a href="{{ route('exchanges.index', ['tab' => 'all']) }}" class="card" style="text-decoration:none;background:#fff;border:1px solid {{ $activeTab === 'all' ? '#0F172A' : '#E2E8F0' }};border-radius:12px;padding:12px;">
-            <div style="font-size:11.5px;color:#64748B;font-weight:600;">All Exchanges</div>
-            <div style="font-size:20px;font-weight:800;color:#0F172A;margin-top:3px;">{{ number_format($stats['total']) }}</div>
-        </a>
-        <a href="{{ route('exchanges.index', ['tab' => 'pending']) }}" class="card" style="text-decoration:none;background:#fff;border:1px solid {{ $activeTab === 'pending' ? '#D97706' : '#E2E8F0' }};border-radius:12px;padding:12px;">
-            <div style="font-size:11.5px;color:#64748B;font-weight:600;">1. Pending</div>
-            <div style="font-size:20px;font-weight:800;color:#D97706;margin-top:3px;">{{ number_format($stats['pending']) }}</div>
-        </a>
-        <a href="{{ route('exchanges.index', ['tab' => 'approved']) }}" class="card" style="text-decoration:none;background:#fff;border:1px solid {{ in_array($activeTab, ['available', 'approved'], true) ? '#16A34A' : '#E2E8F0' }};border-radius:12px;padding:12px;">
-            <div style="font-size:11.5px;color:#64748B;font-weight:600;">2. Approved</div>
-            <div style="font-size:20px;font-weight:800;color:#16A34A;margin-top:3px;">{{ number_format($stats['available']) }}</div>
-        </a>
-        <a href="{{ route('exchanges.index', ['tab' => 'deal_done']) }}" class="card" style="text-decoration:none;background:#fff;border:1px solid {{ $activeTab === 'deal_done' ? '#1D4ED8' : '#E2E8F0' }};border-radius:12px;padding:12px;">
-            <div style="font-size:11.5px;color:#64748B;font-weight:600;">3. Deal Done</div>
-            <div style="font-size:20px;font-weight:800;color:#1D4ED8;margin-top:3px;">{{ number_format($stats['deal_done']) }}</div>
-        </a>
-        <a href="{{ route('exchanges.index', ['tab' => 'final']) }}" class="card" style="text-decoration:none;background:#fff;border:1px solid {{ $activeTab === 'final' ? '#7C3AED' : '#E2E8F0' }};border-radius:12px;padding:12px;">
-            <div style="font-size:11.5px;color:#64748B;font-weight:600;">4. Final</div>
-            <div style="font-size:20px;font-weight:800;color:#7C3AED;margin-top:3px;">{{ number_format($stats['final']) }}</div>
-        </a>
-        <a href="{{ route('exchanges.index', ['tab' => 'dispatched']) }}" class="card" style="text-decoration:none;background:#fff;border:1px solid {{ $activeTab === 'dispatched' ? '#0284C7' : '#E2E8F0' }};border-radius:12px;padding:12px;">
-            <div style="font-size:11.5px;color:#64748B;font-weight:600;">5. Dispatched</div>
-            <div style="font-size:20px;font-weight:800;color:#0284C7;margin-top:3px;">{{ number_format($stats['dispatched']) }}</div>
-        </a>
-        <a href="{{ route('exchanges.index', ['tab' => 'delivered']) }}" class="card" style="text-decoration:none;background:#fff;border:1px solid {{ $activeTab === 'delivered' ? '#065F46' : '#E2E8F0' }};border-radius:12px;padding:12px;">
-            <div style="font-size:11.5px;color:#64748B;font-weight:600;">6. Delivered</div>
-            <div style="font-size:20px;font-weight:800;color:#065F46;margin-top:3px;">{{ number_format($stats['delivered']) }}</div>
-        </a>
-    </div>
-
     <!-- Enterprise Bordered Exchange Table -->
-    <div class="enterprise-table-card">
+    <div class="enterprise-table-card" style="position:relative;z-index:1;border-radius:2px;border:1px solid #CBD5E1;">
         <div class="table-wrap-bordered">
             <table class="enterprise-table">
                 <thead>
@@ -256,8 +281,9 @@
                         <option value="approved">2. Approved (Admin Approves Listing)</option>
                         <option value="deal_done">3. Deal Done (D1 &amp; D2 Finalize Terms)</option>
                         <option value="final">4. Final (Admin Verifies Payment &amp; Transport)</option>
-                        <option value="dispatched">5. Dispatched (D1 Ships Stock)</option>
-                        <option value="delivered">6. Delivered (D2 Confirms — Transfers D1 → D2 Stock)</option>
+                        <option value="packing">5. Packing (D1 Packing)</option>
+                        <option value="dispatched">6. Dispatched (D1 Ships Stock + LR No.)</option>
+                        <option value="delivered">7. Delivered (D2 Confirms — Transfers D1 → D2 Stock)</option>
                         <option value="hold">Hold</option>
                         <option value="delayed">Delayed</option>
                         <option value="rejected">Rejected</option>
@@ -287,7 +313,216 @@
 @endsection
 
 @push('scripts')
+<style>
+.ex-drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    z-index: 10070;
+    display: none;
+    justify-content: flex-end;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+.ex-drawer-backdrop.is-active {
+    opacity: 1;
+}
+.ex-drawer {
+    width: min(500px, 100vw);
+    height: 100vh;
+    background: #FFFFFF;
+    border-left: 1px solid #CBD5E1;
+    display: flex;
+    flex-direction: column;
+    transform: translateX(100%);
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow: -8px 0 28px rgba(15, 23, 42, 0.16);
+}
+.ex-drawer-backdrop.is-active .ex-drawer {
+    transform: translateX(0);
+}
+.ex-chat-row {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 10px;
+}
+.ex-chat-row.is-right {
+    align-items: flex-end;
+}
+.ex-chat-row.is-left {
+    align-items: flex-start;
+}
+.ex-chat-bubble {
+    max-width: 86%;
+    padding: 9px 12px;
+    border-radius: 2px;
+    font-size: 12.5px;
+    line-height: 1.4;
+    border: 1px solid #CBD5E1;
+}
+.ex-chat-bubble.is-distributor {
+    background: #EFF6FF;
+    border-color: #93C5FD;
+    color: #0F172A;
+}
+.ex-chat-bubble.is-admin {
+    background: #F8FAFC;
+    border-color: #CBD5E1;
+    color: #0F172A;
+}
+.ex-chat-bubble.is-admin.is-approved {
+    background: #ECFDF5;
+    border-color: #86EFAC;
+}
+.ex-chat-bubble.is-admin.is-rejected {
+    background: #FEF2F2;
+    border-color: #FCA5A5;
+}
+.ex-chat-meta {
+    font-size: 10px;
+    color: #64748B;
+    margin-top: 3px;
+    font-weight: 600;
+}
+</style>
+
+<!-- Right-Side Slide-Out Chat & History Drawer -->
+<div id="offerHistoryBackdrop" class="ex-drawer-backdrop" onclick="if(event.target===this) closeOfferHistoryModal();">
+    <aside class="ex-drawer" role="dialog" aria-modal="true">
+        <div style="padding:14px 18px;background:#F8FAFC;border-bottom:1px solid #CBD5E1;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-shrink:0;">
+            <div style="min-width:0;">
+                <h3 style="margin:0;font-size:15px;font-weight:800;color:#0F172A;">Exchange Chat &amp; History</h3>
+                <div id="ohSubtitle" style="font-size:11.5px;color:#64748B;margin-top:2px;"></div>
+            </div>
+            <button type="button" onclick="closeOfferHistoryModal()" aria-label="Close" style="border:1px solid #CBD5E1;background:#FFFFFF;color:#475569;width:28px;height:28px;border-radius:2px;cursor:pointer;font-size:16px;line-height:1;">&times;</button>
+        </div>
+        <div id="ohBody" style="padding:16px 18px;overflow-y:auto;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:16px;"></div>
+        <div id="ohFooterActions" style="display:none;padding:10px 18px;background:#F8FAFC;border-top:1px solid #CBD5E1;justify-content:flex-end;gap:8px;flex-shrink:0;"></div>
+    </aside>
+</div>
+
 <script>
+function openOfferHistoryModal(btn) {
+    const data = JSON.parse(btn.getAttribute('data-ex') || '{}');
+    document.getElementById('ohSubtitle').textContent = (data.code || '') + ' • ' + (data.owner_name || '');
+    const body = document.getElementById('ohBody');
+    const footer = document.getElementById('ohFooterActions');
+
+    let html = '';
+
+    // 1. Approval / Rejection Chat (Distributor RIGHT, Admin LEFT)
+    const revHist = Array.isArray(data.review_history) && data.review_history.length > 0
+        ? data.review_history
+        : [
+            {
+                role: 'distributor',
+                name: data.owner_name || 'Distributor',
+                action: 'submitted',
+                status: 'pending',
+                message: 'Stock submitted for Admin approval.' + (data.wanted_note ? ' Note: ' + data.wanted_note : ''),
+                time: data.created_at || '',
+            },
+            ...(data.admin_remark ? [{
+                role: 'admin',
+                name: 'Admin',
+                action: data.status || 'remark',
+                status: data.status || '',
+                message: data.admin_remark,
+                time: '',
+            }] : []),
+        ];
+
+    html += '<div>' +
+        '<div style="font-size:11px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:0.4px;margin-bottom:10px;">Approval &amp; Remark Chat</div>';
+    revHist.forEach((entry) => {
+        const isDist = String(entry.role || '').toLowerCase() === 'distributor';
+        const st = String(entry.status || entry.action || '').toLowerCase();
+        const extraCls = !isDist
+            ? (st === 'approved' ? ' is-approved' : (['rejected', 'cancelled'].includes(st) ? ' is-rejected' : ''))
+            : '';
+        html += '<div class="ex-chat-row ' + (isDist ? 'is-right' : 'is-left') + '">' +
+            '<div class="ex-chat-bubble ' + (isDist ? 'is-distributor' : 'is-admin') + extraCls + '">' +
+                '<div style="font-size:10px;font-weight:800;text-transform:uppercase;color:' + (isDist ? '#1D4ED8' : '#475569') + ';margin-bottom:2px;">' +
+                    escEx(entry.name || (isDist ? 'Distributor' : 'Admin')) + ' • ' + escEx(String(entry.action || '').replace(/_/g, ' ')) +
+                '</div>' +
+                '<div>' + escEx(entry.message || '') + '</div>' +
+            '</div>' +
+            (entry.time ? '<div class="ex-chat-meta">' + escEx(entry.time) + '</div>' : '') +
+        '</div>';
+    });
+    html += '</div>';
+
+    // 2. Offer Negotiation Chat (Buyer RIGHT, Owner LEFT)
+    const offers = Array.isArray(data.offers_history) ? data.offers_history : [];
+    html += '<div style="border-top:1px solid #E2E8F0;padding-top:12px;">' +
+        '<div style="font-size:11px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:0.4px;margin-bottom:10px;">Offer Negotiation History (' + offers.length + ')</div>';
+    if (offers.length === 0) {
+        html += '<div style="padding:18px;text-align:center;color:#94A3B8;font-size:12px;border:1px dashed #CBD5E1;border-radius:2px;">No buyer offers yet on this exchange.</div>';
+    } else {
+        offers.forEach((off) => {
+            const stColor = off.status === 'accepted' ? '#15803D' : (off.status === 'rejected' ? '#B91C1C' : '#B45309');
+            const stBg = off.status === 'accepted' ? '#ECFDF5' : (off.status === 'rejected' ? '#FEF2F2' : '#FFFBEB');
+            const msgs = (off.messages || []).map((m) => {
+                const isOwner = m.sender_role === 'owner';
+                return '<div class="ex-chat-row ' + (isOwner ? 'is-left' : 'is-right') + '">' +
+                    '<div class="ex-chat-bubble ' + (isOwner ? 'is-admin' : 'is-distributor') + '">' +
+                        '<div style="font-size:10px;font-weight:800;color:#475569;margin-bottom:2px;">' + escEx(m.sender_name) + ' (' + escEx(String(m.sender_role || '').toUpperCase()) + ') • ' + escEx(String(m.action_type || '').toUpperCase()) + '</div>' +
+                        (m.offer_price ? '<div style="font-weight:800;color:#1D4ED8;margin-bottom:2px;">Offer: ₹' + escEx(m.offer_price) + '/pc</div>' : '') +
+                        (m.message ? '<div>' + escEx(m.message) + '</div>' : '') +
+                    '</div>' +
+                    '<div class="ex-chat-meta">' + escEx(m.time) + '</div>' +
+                '</div>';
+            }).join('');
+            html += '<div style="border:1px solid #CBD5E1;border-radius:2px;padding:10px 12px;margin-bottom:10px;background:#FFFFFF;">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
+                    '<div>' +
+                        '<div style="font-weight:800;font-size:12.5px;color:#0F172A;">' + escEx(off.product_name) + ' (' + escEx(off.quantity) + ' pcs)</div>' +
+                        '<div style="font-size:11px;color:#64748B;">Buyer: ' + escEx(off.buyer_name) + ' • ₹' + escEx(off.final_price || off.offer_price) + '/pc</div>' +
+                    '</div>' +
+                    '<span style="padding:2px 7px;border-radius:2px;font-size:10px;font-weight:800;background:' + stBg + ';color:' + stColor + ';border:1px solid ' + stColor + ';">' + escEx(String(off.status || '').toUpperCase()) + '</span>' +
+                '</div>' +
+                msgs +
+            '</div>';
+        });
+    }
+    html += '</div>';
+    body.innerHTML = html;
+
+    // Quick Approve / Reject actions when pending
+    if (footer) {
+        if (data.status === 'pending' && data.review_url) {
+            footer.style.display = 'flex';
+            footer.innerHTML =
+                '<button type="button" id="ohRejectBtn" class="btn btn-outline btn-sm" style="border-radius:2px;border-color:#FCA5A5;background:#FEF2F2;color:#B91C1C;font-weight:700;">Reject with Remark</button>' +
+                '<form method="POST" action="' + escEx(data.review_url) + '" style="margin:0;">' +
+                    '<input type="hidden" name="_token" value="' + escEx(data.csrf_token || '') + '">' +
+                    '<input type="hidden" name="_method" value="PATCH">' +
+                    '<input type="hidden" name="status" value="approved">' +
+                    '<button type="submit" class="btn btn-sm" style="border-radius:2px;border:0;background:#16A34A;color:#FFFFFF;font-weight:700;height:32px;padding:0 14px;cursor:pointer;">Approve Stock</button>' +
+                '</form>';
+            const rBtn = document.getElementById('ohRejectBtn');
+            if (rBtn) {
+                rBtn.addEventListener('click', () => {
+                    closeOfferHistoryModal();
+                    openRejectExchangeModal(btn);
+                });
+            }
+        } else {
+            footer.style.display = 'none';
+            footer.innerHTML = '';
+        }
+    }
+
+    const bd = document.getElementById('offerHistoryBackdrop');
+    bd.style.display = 'flex';
+    requestAnimationFrame(() => bd.classList.add('is-active'));
+}
+function closeOfferHistoryModal() {
+    const bd = document.getElementById('offerHistoryBackdrop');
+    if (!bd) return;
+    bd.classList.remove('is-active');
+    setTimeout(() => { bd.style.display = 'none'; }, 220);
+}
 let currentExPayload = null;
 
 function escEx(s) {
@@ -321,18 +556,44 @@ function openViewExchangeModal(btn) {
     } else offWrap.style.display = 'none';
 
     const list = document.getElementById('vxItemsList');
-    list.innerHTML = (data.items || []).map((it) => `
-        <div style="display:flex;justify-content:space-between;padding:8px 12px;border:1px solid #E2E8F0;border-radius:10px;background:#fff;font-size:13px;">
-            <div><strong>${escEx(it.name || 'Item')}</strong> ${it.sku ? `<span style="font-size:11px;color:#64748B;">(${escEx(it.sku)})</span>` : ''}</div>
-            <strong style="color:#1D4ED8;">${it.quantity || 0} pcs</strong>
-        </div>
-    `).join('');
+    list.innerHTML = (data.items || []).map((it) => {
+        const img = it.image_url || '';
+        const price = Number(it.exchange_price || 0);
+        const colors = Array.isArray(it.colors) ? it.colors : [];
+        const colorHtml = colors.map((c) => {
+            const hex = /^#[0-9A-Fa-f]{3,8}$/.test(String(c.code || ''));
+            const swatch = c.image_url
+                ? `<img src="${escEx(c.image_url)}" style="width:14px;height:14px;object-fit:cover;border-radius:1px;">`
+                : (hex ? `<span style="width:11px;height:11px;border-radius:1px;background:${escEx(c.code)};border:1px solid rgba(0,0,0,0.2);display:inline-block;"></span>` : '');
+            return `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border:1px solid #CBD5E1;border-radius:2px;background:#F8FAFC;font-size:10.5px;font-weight:600;color:#334155;">${swatch}${escEx(c.name || '')}</span>`;
+        }).join('');
+        return `
+        <div style="display:flex;align-items:flex-start;gap:10px;padding:9px 11px;border:1px solid #CBD5E1;border-radius:2px;background:#fff;font-size:12.5px;">
+            ${img ? `<img src="${escEx(img)}" style="width:48px;height:48px;object-fit:cover;border-radius:2px;border:1px solid #CBD5E1;flex-shrink:0;">` : `<div style="width:48px;height:48px;border-radius:2px;background:#F1F5F9;border:1px solid #CBD5E1;display:grid;place-items:center;font-size:9px;font-weight:800;color:#64748B;flex-shrink:0;">SKU</div>`}
+            <div style="flex:1;min-width:0;">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                    <div>
+                        <strong style="color:#0F172A;">${escEx(it.name || 'Item')}</strong>
+                        ${it.sku ? `<span style="font-size:11px;color:#64748B;margin-left:4px;">(${escEx(it.sku)})</span>` : ''}
+                    </div>
+                    <strong style="color:#1D4ED8;white-space:nowrap;">${it.quantity || 0} pcs</strong>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;font-size:11px;">
+                    ${price > 0 ? `<span style="font-weight:700;color:#15803D;">₹${Math.round(price)}/pc</span>` : ''}
+                    ${it.size ? `<span style="padding:1px 6px;border:1px solid #CBD5E1;border-radius:2px;background:#F8FAFC;font-weight:700;color:#334155;">Size: ${escEx(it.size)}</span>` : ''}
+                    ${it.owner_live_qty ? `<span style="color:#64748B;">Live Stock: ${it.owner_live_qty} pcs</span>` : ''}
+                </div>
+                ${colorHtml ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;">${colorHtml}</div>` : ''}
+                ${it.description ? `<div style="font-size:11px;color:#475569;margin-top:4px;">${escEx(it.description)}</div>` : ''}
+            </div>
+        </div>`;
+    }).join('');
 
     const mWrap = document.getElementById('vxMediaWrap');
     const pGrid = document.getElementById('vxPhotosGrid');
     const vLink = document.getElementById('vxVideoLink');
     const photos = Array.isArray(data.photos) ? data.photos : [];
-    pGrid.innerHTML = photos.map((u) => `<a href="${escEx(u)}" target="_blank" rel="noopener"><img src="${escEx(u)}" style="width:76px;height:76px;object-fit:cover;border-radius:10px;border:1px solid #CBD5E1;display:block;"></a>`).join('');
+    pGrid.innerHTML = photos.map((u) => `<a href="${escEx(u)}" target="_blank" rel="noopener"><img src="${escEx(u)}" style="width:74px;height:74px;object-fit:cover;border-radius:2px;border:1px solid #CBD5E1;display:block;"></a>`).join('');
     if (data.video_url) { vLink.href = data.video_url; vLink.style.display = 'inline-flex'; } else vLink.style.display = 'none';
     mWrap.style.display = (photos.length || data.video_url) ? 'block' : 'none';
 
@@ -350,6 +611,12 @@ function closeViewExchangeModal() {
 }
 function openReviewExchangeModal(btn) {
     openReviewExchangeWithData(JSON.parse(btn.getAttribute('data-ex') || '{}'));
+}
+function openRejectExchangeModal(btn) {
+    const data = JSON.parse(btn.getAttribute('data-ex') || '{}');
+    data.status = 'rejected';
+    openReviewExchangeWithData(data);
+    setTimeout(() => document.getElementById('rxRemarkInput')?.focus(), 120);
 }
 function openReviewExchangeWithData(data) {
     if (!data) return;
@@ -462,15 +729,24 @@ async function fetchExDistPage({ reset = false, query = '' } = {}) {
     } finally { exDistLoading = false; }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+function toggleExFilterPanel(forceState) {
     const fBtn = document.getElementById('exFilterToggleBtn');
     const fDrawer = document.getElementById('exFilterDrawer');
-    if (fBtn && fDrawer) {
-        fBtn.addEventListener('click', () => {
-            const isOpen = fDrawer.classList.toggle('is-open');
-            fBtn.classList.toggle('is-active', isOpen);
-            fBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-        });
+    if (!fDrawer) return;
+    const isOpen = typeof forceState === 'boolean' ? forceState : !fDrawer.classList.contains('is-open');
+    fDrawer.classList.toggle('is-open', isOpen);
+    if (fBtn) {
+        fBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        fBtn.style.background = isOpen ? '#0F172A' : '#FFFFFF';
+        fBtn.style.borderColor = isOpen ? '#0F172A' : '#CBD5E1';
+        fBtn.style.color = isOpen ? '#FFFFFF' : '#0F172A';
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const fBtn = document.getElementById('exFilterToggleBtn');
+    if (fBtn) {
+        fBtn.addEventListener('click', () => toggleExFilterPanel());
     }
     const exDd = document.getElementById('exDistDropdown');
     if (exDd) {

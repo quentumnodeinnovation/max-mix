@@ -91,7 +91,7 @@ class _GpsNavigateScreenState extends State<GpsNavigateScreen> {
         _gpsIssueStatus = null;
         _selectedPosition = provider.currentPosition;
       });
-      _zoomToMyLocation();
+      _fitTerritoryBounds();
       _evaluateLocation(_selectedPosition);
       if (!Platform.environment.containsKey('FLUTTER_TEST')) {
         _startLiveGpsStream();
@@ -123,7 +123,6 @@ class _GpsNavigateScreenState extends State<GpsNavigateScreen> {
         if (movedM >= 5) {
           setState(() => _selectedPosition = nextPos);
           context.read<DistributorProvider>().movePin(nextPos);
-          _zoomToMyLocation();
           _evaluateLocation(nextPos);
         }
       }, onError: (_) {});
@@ -163,6 +162,31 @@ class _GpsNavigateScreenState extends State<GpsNavigateScreen> {
         );
       } catch (_) {}
     } else {
+      final user = context.read<DistributorProvider>().user;
+      final hubLat = _checkResult?.hubLatitude ?? user?.latitude;
+      final hubLng = _checkResult?.hubLongitude ?? user?.longitude;
+      final hubRadiusKm = _checkResult?.hubRadiusKm ?? user?.radiusKm;
+      if (hubLat != null && hubLng != null && hubRadiusKm != null && hubRadiusKm > 0) {
+        final center = LatLng(hubLat, hubLng);
+        final dist = const Distance();
+        final radiusM = hubRadiusKm * 1000.0;
+        final circlePts = <LatLng>[
+          dist.offset(center, radiusM, 0),
+          dist.offset(center, radiusM, 90),
+          dist.offset(center, radiusM, 180),
+          dist.offset(center, radiusM, 270),
+          _selectedPosition,
+        ];
+        try {
+          _mapController.fitCamera(
+            CameraFit.bounds(
+              bounds: LatLngBounds.fromPoints(circlePts),
+              padding: const EdgeInsets.all(36),
+            ),
+          );
+          return;
+        } catch (_) {}
+      }
       _zoomToMyLocation();
     }
   }
@@ -239,11 +263,7 @@ class _GpsNavigateScreenState extends State<GpsNavigateScreen> {
 
         if (!_hasAutoFitted) {
           _hasAutoFitted = true;
-          if (result.coveragePolygon != null && result.coveragePolygon!.length >= 3) {
-            _fitTerritoryBounds();
-          } else {
-            _zoomToMyLocation();
-          }
+          _fitTerritoryBounds();
         }
       }
     } catch (_) {
@@ -363,7 +383,7 @@ class _GpsNavigateScreenState extends State<GpsNavigateScreen> {
     provider.syncDeviceGpsIfAllowed().then((_) {
       if (!mounted) return;
       setState(() => _selectedPosition = provider.currentPosition);
-      _zoomToMyLocation();
+      _fitTerritoryBounds();
       _evaluateLocation(_selectedPosition);
     });
   }
@@ -492,7 +512,13 @@ class _GpsNavigateScreenState extends State<GpsNavigateScreen> {
                         mapController: _mapController,
                         options: MapOptions(
                           initialCenter: _selectedPosition,
-                          initialZoom: hasPolygon ? 9.5 : 16.0,
+                          initialZoom: hasPolygon ? 9.5 : 13.0,
+                          initialCameraFit: hasPolygon
+                              ? CameraFit.bounds(
+                                  bounds: LatLngBounds.fromPoints(polygonPoints),
+                                  padding: const EdgeInsets.all(36),
+                                )
+                              : null,
                         ),
                         children: [
                           TileLayer(

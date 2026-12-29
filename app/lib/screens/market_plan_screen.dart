@@ -247,7 +247,6 @@ class _MarketPlanScreenState extends State<MarketPlanScreen> {
             setState(() {
               _startLocation = gpsLatLng;
             });
-            _mapController.move(gpsLatLng, 14.5);
           }
         }
       }
@@ -361,7 +360,20 @@ class _MarketPlanScreenState extends State<MarketPlanScreen> {
       return;
     }
     if (polygon.isEmpty) {
-      pts.add(_startLocation);
+      final user = provider.user;
+      if (user?.latitude != null && user?.longitude != null && (user?.radiusKm ?? 0) > 0) {
+        final center = LatLng(user!.latitude!, user.longitude!);
+        final dist = const Distance();
+        final radiusM = user.radiusKm! * 1000.0;
+        pts.addAll([
+          dist.offset(center, radiusM, 0),
+          dist.offset(center, radiusM, 90),
+          dist.offset(center, radiusM, 180),
+          dist.offset(center, radiusM, 270),
+        ]);
+      } else {
+        pts.add(_startLocation);
+      }
     }
     if (pts.length == 1) {
       _mapController.move(pts.first, 12.5);

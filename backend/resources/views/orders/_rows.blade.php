@@ -70,6 +70,8 @@
                     'status_bg' => $stBg,
                     'status_color' => $stColor,
                     'status_remark' => $order->status_remark ?? '',
+                    'courier_name' => $order->courier_name ?? '',
+                    'lr_number' => $order->lr_number ?? '',
                     'total_items' => (int) $order->total_items,
                     'sku_count' => $order->items->count(),
                     'total_amount' => (float) $order->total_amount,

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Str;
 
 class PartnerOrder extends Model
 {
@@ -27,10 +28,23 @@ class PartnerOrder extends Model
         'approved_at',
         'invoiced_at',
         'dispatched_at',
+        'courier_name',
+        'lr_number',
         'delivered_at',
         'notes',
         'thumbnail_path',
         'gallery_images',
+        'approval_token',
+        'partner_approval_status',
+        'partner_rejection_reason',
+        'partner_approved_at',
+        'cancel_request_status',
+        'cancel_request_reason',
+        'cancel_requested_at',
+        'delivery_token',
+        'partner_delivery_status',
+        'partner_delivery_remark',
+        'partner_delivered_at',
     ];
 
     protected $casts = [
@@ -45,10 +59,41 @@ class PartnerOrder extends Model
         'invoiced_at' => 'datetime',
         'dispatched_at' => 'datetime',
         'delivered_at' => 'datetime',
+        'partner_approved_at' => 'datetime',
+        'cancel_requested_at' => 'datetime',
+        'partner_delivered_at' => 'datetime',
         'gallery_images' => 'array',
     ];
 
-    protected $appends = ['thumbnail_url', 'gallery_urls'];
+    protected $appends = ['thumbnail_url', 'gallery_urls', 'approval_url', 'delivery_confirm_url'];
+
+    protected static function booted(): void
+    {
+        static::creating(function (PartnerOrder $order) {
+            if (empty($order->approval_token)) {
+                $order->approval_token = Str::random(32);
+            }
+            if (empty($order->delivery_token)) {
+                $order->delivery_token = Str::random(32);
+            }
+        });
+    }
+
+    public function getApprovalUrlAttribute(): ?string
+    {
+        if (empty($this->approval_token)) {
+            return null;
+        }
+        return url('/partner-order/approve/' . $this->approval_token);
+    }
+
+    public function getDeliveryConfirmUrlAttribute(): ?string
+    {
+        if (empty($this->delivery_token)) {
+            return null;
+        }
+        return url('/partner-order/delivery/' . $this->delivery_token);
+    }
 
     public function getThumbnailUrlAttribute(): ?string
     {

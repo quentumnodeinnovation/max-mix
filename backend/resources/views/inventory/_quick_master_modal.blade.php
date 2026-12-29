@@ -1,6 +1,6 @@
 <!-- Quick Add Master Modal (Category / Style / Fabric / Fit) -->
 <div id="quickMasterModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.45); z-index:9999; align-items:center; justify-content:center; padding:16;">
-    <div style="background:#fff; width:100%; max-width:410px; border-radius:14px; border:1px solid #E2E8F0; box-shadow:0 20px 45px rgba(15,23,42,0.18); overflow:hidden;">
+    <div style="background:#fff; width:100%; max-width:410px; border-radius:2px; border:1px solid #CBD5E1; box-shadow:0 20px 45px rgba(15,23,42,0.18); overflow:hidden;">
         <div style="padding:14px 18px; border-bottom:1px solid #E2E8F0; display:flex; align-items:center; justify-content:space-between;">
             <h4 id="quickMasterModalTitle" style="margin:0; font-size:15px; font-weight:700; color:#0F172A;">Add New Item</h4>
             <button type="button" onclick="closeQuickMasterModal()" style="border:none; background:transparent; font-size:20px; line-height:1; color:#64748B; cursor:pointer;">&times;</button>
@@ -20,7 +20,7 @@
 </div>
 
 <!-- Real-time Toast Notification -->
-<div id="quickMasterToast" style="display:none; position:fixed; top:20px; right:20px; z-index:10000; background:#15803D; color:#fff; padding:11px 16px; border-radius:10px; font-size:13px; font-weight:600; box-shadow:0 10px 25px rgba(21,128,61,0.28); align-items:center; gap:8px;">
+<div id="quickMasterToast" style="display:none; position:fixed; top:20px; right:20px; z-index:10000; background:#15803D; color:#fff; padding:11px 16px; border-radius:2px; font-size:13px; font-weight:600; box-shadow:0 10px 25px rgba(21,128,61,0.28); align-items:center; gap:8px;">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
         <polyline points="20 6 9 17 4 12"/>
     </svg>

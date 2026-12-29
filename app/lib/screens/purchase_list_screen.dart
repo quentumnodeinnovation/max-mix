@@ -6,7 +6,7 @@ import 'package:provider/provider.dart';
 import '../providers/distributor_provider.dart';
 import '../utils/po_pdf_downloader.dart';
 import '../utils/status_master.dart';
-import '../widgets/redyon_header.dart';
+import '../widgets/redyon_sub_header.dart';
 import 'make_purchase_screen.dart';
 
 ({Color fg, Color bg, String label, IconData icon}) _purchaseStatusStyle(String rawStatus) {
@@ -30,6 +30,8 @@ class _PurchaseListScreenState extends State<PurchaseListScreen> {
   bool _hasMore = true;
   int _currentPage = 1;
   String _statusFilter = 'all';
+  DateTime? _fromDate;
+  DateTime? _toDate;
   String _searchQuery = '';
   Timer? _debounce;
 
@@ -70,6 +72,8 @@ class _PurchaseListScreenState extends State<PurchaseListScreen> {
         perPage: 10,
         status: _statusFilter,
         search: _searchQuery,
+        fromDate: _fromDate,
+        toDate: _toDate,
       );
       final list = (res['data'] as List? ?? []).whereType<Map<String, dynamic>>().toList();
       final meta = res['meta'] as Map<String, dynamic>?;
@@ -97,6 +101,8 @@ class _PurchaseListScreenState extends State<PurchaseListScreen> {
         perPage: 10,
         status: _statusFilter,
         search: _searchQuery,
+        fromDate: _fromDate,
+        toDate: _toDate,
       );
       final list = (res['data'] as List? ?? []).whereType<Map<String, dynamic>>().toList();
       final meta = res['meta'] as Map<String, dynamic>?;
@@ -252,42 +258,306 @@ class _PurchaseListScreenState extends State<PurchaseListScreen> {
     );
   }
 
-  void _openFilterSheet() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 22),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final opt in const [
-                ('all', 'All Purchases'),
-                ('pending', 'Pending'),
-                ('approved', 'Approved'),
-                ('dispatched', 'Dispatched'),
-                ('delivered', 'Delivered'),
-                ('cancelled', 'Cancelled'),
-                ('delayed', 'Delayed'),
-                ('hold', 'Hold'),
-              ])
-                ChoiceChip(
-                  label: Text(opt.$2),
-                  selected: _statusFilter == opt.$1,
-                  onSelected: (_) {
-                    Navigator.of(ctx).pop();
-                    setState(() => _statusFilter = opt.$1);
-                    _loadPurchases(reset: true);
-                  },
-                ),
-            ],
+  String _fmtDate(DateTime d) {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return '${d.day.toString().padLeft(2, '0')} ${months[d.month - 1]} ${d.year}';
+  }
+
+  Widget _buildCleanDropdownField({
+    required String value,
+    required List<(String, String)> options,
+    required ValueChanged<String> onChanged,
+  }) {
+    final selectedLabel = options
+        .firstWhere((e) => e.$1 == value, orElse: () => options.first)
+        .$2;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return PopupMenuButton<String>(
+          initialValue: value,
+          onSelected: onChanged,
+          position: PopupMenuPosition.under,
+          offset: const Offset(0, 4),
+          color: Colors.white,
+          surfaceTintColor: Colors.white,
+          elevation: 4,
+          shadowColor: Colors.black.withValues(alpha: 0.12),
+          constraints: BoxConstraints(
+            minWidth: constraints.maxWidth,
+            maxWidth: constraints.maxWidth,
+            maxHeight: 240,
           ),
-        ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: const BorderSide(color: Color(0xFFCBD5E1), width: 1),
+          ),
+          itemBuilder: (context) => [
+            for (int i = 0; i < options.length; i++)
+              PopupMenuItem<String>(
+                value: options[i].$1,
+                height: 40,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        options[i].$2,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: options[i].$1 == value ? FontWeight.w600 : FontWeight.w500,
+                          color: options[i].$1 == value ? const Color(0xFF1D4ED8) : const Color(0xFF1E293B),
+                        ),
+                      ),
+                    ),
+                    if (options[i].$1 == value)
+                      const Icon(Icons.check_rounded, size: 16, color: Color(0xFF1D4ED8)),
+                  ],
+                ),
+              ),
+          ],
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFCBD5E1), width: 1),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    selectedLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xFF1E293B),
+                    ),
+                  ),
+                ),
+                const Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: Color(0xFF64748B)),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _openFilterSheet() {
+    String draftStatus = _statusFilter;
+    DateTime? draftFromDate = _fromDate;
+    DateTime? draftToDate = _toDate;
+
+    const statusOptions = [
+      ('all', 'All Purchases'),
+      ('pending', 'Pending'),
+      ('approved', 'Approved'),
+      ('packing', 'Packing'),
+      ('dispatched', 'Dispatched'),
+      ('delivered', 'Delivered'),
+      ('cancelled', 'Cancelled'),
+      ('delayed', 'Delayed'),
+      ('hold', 'Hold'),
+    ];
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          return Container(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.78),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      margin: const EdgeInsets.only(top: 12, bottom: 6),
+                      decoration: BoxDecoration(color: const Color(0xFFCBD5E1), borderRadius: BorderRadius.circular(2)),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 12, 14),
+                    decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0)))),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.filter_alt_rounded, color: Color(0xFF1D4ED8), size: 21),
+                        const SizedBox(width: 10),
+                        const Text('Filters', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600, color: Color(0xFF1E293B))),
+                        const Spacer(),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded, size: 22, color: Color(0xFF64748B)),
+                          onPressed: () => Navigator.of(ctx).pop(),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Flexible(
+                    child: ListView(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                      children: [
+                        const Text(
+                          'STATUS',
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF64748B), letterSpacing: 0.8),
+                        ),
+                        const SizedBox(height: 8),
+                        _buildCleanDropdownField(
+                          value: draftStatus,
+                          options: statusOptions,
+                          onChanged: (val) => setSheetState(() => draftStatus = val),
+                        ),
+                        const SizedBox(height: 18),
+                        const Text(
+                          'DATE RANGE',
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF64748B), letterSpacing: 0.8),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () async {
+                                  final picked = await showDatePicker(
+                                    context: ctx,
+                                    initialDate: draftFromDate ?? DateTime.now(),
+                                    firstDate: DateTime(2020),
+                                    lastDate: DateTime.now().add(const Duration(days: 1)),
+                                  );
+                                  if (picked != null) {
+                                    setSheetState(() {
+                                      draftFromDate = picked;
+                                      if (draftToDate != null && draftToDate!.isBefore(picked)) {
+                                        draftToDate = picked;
+                                      }
+                                    });
+                                  }
+                                },
+                                icon: const Icon(Icons.calendar_today_outlined, size: 15, color: Color(0xFF1D4ED8)),
+                                label: Text(
+                                  draftFromDate != null ? _fmtDate(draftFromDate!) : 'From Date',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: draftFromDate != null ? FontWeight.w600 : FontWeight.w500,
+                                    color: draftFromDate != null ? const Color(0xFF0F172A) : const Color(0xFF64748B),
+                                  ),
+                                ),
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: const Color(0xFFF8FAFC),
+                                  side: const BorderSide(color: Color(0xFFCBD5E1)),
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () async {
+                                  final picked = await showDatePicker(
+                                    context: ctx,
+                                    initialDate: draftToDate ?? draftFromDate ?? DateTime.now(),
+                                    firstDate: draftFromDate ?? DateTime(2020),
+                                    lastDate: DateTime.now().add(const Duration(days: 1)),
+                                  );
+                                  if (picked != null) {
+                                    setSheetState(() => draftToDate = picked);
+                                  }
+                                },
+                                icon: const Icon(Icons.calendar_today_outlined, size: 15, color: Color(0xFF1D4ED8)),
+                                label: Text(
+                                  draftToDate != null ? _fmtDate(draftToDate!) : 'To Date',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: draftToDate != null ? FontWeight.w600 : FontWeight.w500,
+                                    color: draftToDate != null ? const Color(0xFF0F172A) : const Color(0xFF64748B),
+                                  ),
+                                ),
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: const Color(0xFFF8FAFC),
+                                  side: const BorderSide(color: Color(0xFFCBD5E1)),
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+                    decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFFE2E8F0)))),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () {
+                              setState(() {
+                                _statusFilter = 'all';
+                                _fromDate = null;
+                                _toDate = null;
+                              });
+                              Navigator.of(ctx).pop();
+                              _loadPurchases(reset: true);
+                            },
+                            child: const Text('Reset', style: TextStyle(fontWeight: FontWeight.w600)),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: () {
+                              setState(() {
+                                _statusFilter = draftStatus;
+                                _fromDate = draftFromDate;
+                                _toDate = draftToDate;
+                              });
+                              Navigator.of(ctx).pop();
+                              _loadPurchases(reset: true);
+                            },
+                            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1D4ED8)),
+                            child: const Text('Apply', style: TextStyle(fontWeight: FontWeight.w600)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
+    );
+  }
+
+  void _openTrackingModal(Map<String, dynamic> purchase) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _AnimatedPurchaseTrackingModal(purchase: purchase),
     );
   }
 
@@ -297,7 +567,7 @@ class _PurchaseListScreenState extends State<PurchaseListScreen> {
       backgroundColor: const Color(0xFFF6F8FC),
       body: Column(
         children: [
-          RedyonHeader(
+          RedyonSubHeader(
             title: 'Purchase Summary',
             icon: Icons.inventory_2_outlined,
             iconColor: const Color(0xFF0284C7),
@@ -307,43 +577,69 @@ class _PurchaseListScreenState extends State<PurchaseListScreen> {
               onPressed: () => _loadPurchases(reset: true),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _searchCtrl,
-                    onChanged: (v) {
-                      _debounce?.cancel();
-                      _debounce = Timer(const Duration(milliseconds: 350), () {
-                        setState(() => _searchQuery = v.trim());
-                        _loadPurchases(reset: true);
-                      });
-                    },
-                    decoration: InputDecoration(
-                      hintText: 'Search Purchase No., Bill No...',
-                      prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                      filled: true,
-                      fillColor: Colors.white,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+          Container(
+            color: Colors.white,
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+            child: Container(
+              height: 44,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Row(
+                children: [
+                  const SizedBox(width: 12),
+                  const Icon(Icons.search_rounded, size: 20, color: Color(0xFF64748B)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _searchCtrl,
+                      onChanged: (v) {
+                        _debounce?.cancel();
+                        _debounce = Timer(const Duration(milliseconds: 350), () {
+                          setState(() => _searchQuery = v.trim());
+                          _loadPurchases(reset: true);
+                        });
+                      },
+                      decoration: const InputDecoration(
+                        hintText: 'Search Purchase No., Bill No...',
+                        hintStyle: TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+                        border: InputBorder.none,
+                        isDense: true,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                OutlinedButton.icon(
-                  onPressed: _openFilterSheet,
-                  icon: const Icon(Icons.filter_alt_outlined, size: 18),
-                  label: const Text('Filter'),
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  Container(height: 22, width: 1, color: const Color(0xFFE2E8F0)),
+                  IconButton(
+                    tooltip: 'Filter Purchases',
+                    onPressed: _openFilterSheet,
+                    icon: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.tune_rounded,
+                          size: 20,
+                          color: (_statusFilter != 'all' || _fromDate != null || _toDate != null)
+                              ? const Color(0xFF0052CC)
+                              : const Color(0xFF475569),
+                        ),
+                        if (_statusFilter != 'all' || _fromDate != null || _toDate != null) ...[
+                          const SizedBox(width: 3),
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Color(0xFF0052CC),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           Expanded(
@@ -495,11 +791,7 @@ class _PurchaseListScreenState extends State<PurchaseListScreen> {
                                           Tooltip(
                                             message: 'Track Order',
                                             child: InkWell(
-                                              onTap: () => Navigator.of(context).push(
-                                                MaterialPageRoute(
-                                                  builder: (_) => _PurchaseTrackingScreen(purchase: pur),
-                                                ),
-                                              ),
+                                              onTap: () => _openTrackingModal(pur),
                                               borderRadius: BorderRadius.circular(8),
                                               child: Container(
                                                 width: 38,
@@ -663,7 +955,7 @@ class PurchaseDetailScreen extends StatelessWidget {
       backgroundColor: const Color(0xFFF6F8FC),
       body: Column(
         children: [
-          RedyonHeader(
+          RedyonSubHeader(
             title: purNo,
             icon: Icons.inventory_2_outlined,
             iconColor: const Color(0xFF0284C7),
@@ -923,10 +1215,36 @@ class PurchaseDetailScreen extends StatelessWidget {
   }
 }
 
-class _PurchaseTrackingScreen extends StatelessWidget {
+class _AnimatedPurchaseTrackingModal extends StatefulWidget {
   final Map<String, dynamic> purchase;
 
-  const _PurchaseTrackingScreen({required this.purchase});
+  const _AnimatedPurchaseTrackingModal({required this.purchase});
+
+  @override
+  State<_AnimatedPurchaseTrackingModal> createState() => _AnimatedPurchaseTrackingModalState();
+}
+
+class _AnimatedPurchaseTrackingModalState extends State<_AnimatedPurchaseTrackingModal>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _animCtrl;
+  late final Animation<double> _progressAnim;
+
+  @override
+  void initState() {
+    super.initState();
+    _animCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 4000),
+    );
+    _progressAnim = CurvedAnimation(parent: _animCtrl, curve: Curves.linear);
+    _animCtrl.forward();
+  }
+
+  @override
+  void dispose() {
+    _animCtrl.dispose();
+    super.dispose();
+  }
 
   String _fmtDate(String? iso) {
     if (iso == null || iso.isEmpty) return '—';
@@ -948,26 +1266,27 @@ class _PurchaseTrackingScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final purchase = widget.purchase;
     final purNo = (purchase['purchase_number'] ?? 'PUR').toString();
     final rawStatus = (purchase['status'] ?? 'pending').toString().toLowerCase();
     final st = _purchaseStatusStyle(rawStatus);
     final items = (purchase['items'] as List? ?? []).whereType<Map<String, dynamic>>().toList();
     final totalPcs = (purchase['total_items'] as num?)?.toInt() ?? 0;
     final totalAmt = (purchase['total_amount'] as num?)?.toDouble() ?? 0.0;
-    final rawPaymentStatus = purchase['payment_status']?.toString().trim() ?? '';
     final billNumber = (purchase['bill_number'] ?? '').toString().trim();
     final remark = (purchase['status_remark'] ?? '').toString().trim();
     final lrNo = (purchase['lr_number'] ?? purchase['tracking_number'] ?? '').toString().trim();
+    final courierName = (purchase['courier_name'] ?? '').toString().trim();
+    final expDelivery = (purchase['expected_delivery_date'] ?? '').toString().trim();
     final createdIso = purchase['created_at']?.toString();
     final approvedIso = purchase['approved_at']?.toString();
     final updatedIso = purchase['updated_at']?.toString();
 
     final isCancelled = rawStatus == 'cancelled' || rawStatus == 'rejected';
-    final isDelayed = rawStatus == 'delayed';
-    final isHold = rawStatus == 'hold';
-    final isSpecialStatus = isCancelled || isDelayed || isHold;
+    final isSpecialStatus = isCancelled || rawStatus == 'delayed' || rawStatus == 'hold';
 
     final isApprovedOrLater = rawStatus == 'approved' ||
+        rawStatus == 'packing' ||
         rawStatus == 'dispatched' ||
         rawStatus == 'dispatch' ||
         rawStatus == 'delivered' ||
@@ -980,359 +1299,236 @@ class _PurchaseTrackingScreen extends StatelessWidget {
 
     final approvedDateIso = (approvedIso != null && approvedIso.isNotEmpty) ? approvedIso : updatedIso;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: Color(0xFF0F172A)),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        centerTitle: true,
-        title: Column(
-          children: [
-            const Text(
-              'Order Status',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
-            ),
-            Text(
-              purNo,
-              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: Color(0xFF64748B)),
-            ),
-          ],
-        ),
+    return Container(
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.86),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          // Top Order Summary Card
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.03),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: st.bg,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(st.icon, color: st.fg, size: 22),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            purNo,
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${_fmtDate(createdIso)} • ${_fmtTime(createdIso)}',
-                            style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            '${items.length} Items • $totalPcs Pcs',
-                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: st.bg,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: st.fg.withValues(alpha: 0.25)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(st.icon, size: 13, color: st.fg),
-                          const SizedBox(width: 4),
-                          Text(
-                            st.label,
-                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: st.fg),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const Divider(height: 22, color: Color(0xFFF1F5F9)),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('Total Amount', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-                          const SizedBox(height: 3),
-                          Text(
-                            '₹${totalAmt.toStringAsFixed(0)}',
-                            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (rawPaymentStatus.isNotEmpty)
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          const Text('Payment Status', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-                          const SizedBox(height: 4),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: rawPaymentStatus.toLowerCase() == 'paid' ? const Color(0xFFECFDF5) : const Color(0xFFFFFBEB),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              rawPaymentStatus,
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: rawPaymentStatus.toLowerCase() == 'paid' ? const Color(0xFF16A34A) : const Color(0xFFD97706),
-                              ),
-                            ),
-                          ),
-                        ],
-                      )
-                    else if (billNumber.isNotEmpty)
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          const Text('Bill Number', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-                          const SizedBox(height: 4),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF1F5F9),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              billNumber,
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF0F172A),
-                              ),
-                            ),
-                          ),
-                        ],
-                      )
-                    else
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          const Text('Order Status', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-                          const SizedBox(height: 4),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: st.bg,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              st.label,
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: st.fg,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
+      child: SafeArea(
+        top: false,
+        child: AnimatedBuilder(
+          animation: _progressAnim,
+          builder: (_, _) {
+            final t = _progressAnim.value;
+            final step1Active = t >= 0.05;
+            final line1Fill = isApprovedOrLater ? ((t - 0.12) / 0.16).clamp(0.0, 1.0) : 0.0;
+            final step2Active = isApprovedOrLater && t >= 0.30;
+            final line2Fill = isDispatchedOrLater ? ((t - 0.37) / 0.16).clamp(0.0, 1.0) : 0.0;
+            final step3Active = isDispatchedOrLater && t >= 0.55;
+            final line3Fill = isDelivered ? ((t - 0.62) / 0.16).clamp(0.0, 1.0) : 0.0;
+            final step4Active = isDelivered && t >= 0.82;
 
-          if (isSpecialStatus || remark.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.all(13),
-              decoration: BoxDecoration(
-                color: st.bg,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: st.fg.withValues(alpha: 0.28)),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(st.icon, size: 19, color: st.fg),
-                  const SizedBox(width: 10),
-                  Expanded(
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 4,
+                    margin: const EdgeInsets.only(top: 12, bottom: 6),
+                    decoration: BoxDecoration(color: const Color(0xFFCBD5E1), borderRadius: BorderRadius.circular(2)),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 6, 10, 10),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF0F9FF),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(Icons.local_shipping_outlined, color: Color(0xFF0284C7), size: 21),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              purNo,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                            ),
+                            Text(
+                              '${items.length} Items • $totalPcs Pcs • ₹${totalAmt.toStringAsFixed(0)}',
+                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(18, 14, 18, 22),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          isSpecialStatus ? 'Status: ${st.label}' : 'Admin Remark',
-                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: st.fg),
-                        ),
-                        if (remark.isNotEmpty) ...[
-                          const SizedBox(height: 3),
-                          Text(
-                            remark,
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: st.fg, height: 1.35),
+                      if (isSpecialStatus || remark.isNotEmpty) ...[
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 14),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: st.bg,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: st.fg.withValues(alpha: 0.28)),
                           ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-
-          const SizedBox(height: 20),
-
-          const Text(
-            'Order Status Progress',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
-          ),
-          const SizedBox(height: 14),
-
-          _TrackingStepTile(
-            stepNumber: '1',
-            title: 'Order Placed',
-            subtitle: 'Your purchase order has been submitted.',
-            icon: Icons.receipt_long_outlined,
-            iconBg: const Color(0xFFFEF3C7),
-            iconColor: const Color(0xFFB45309),
-            isDone: true,
-            connectorActive: isApprovedOrLater,
-            dateText: _fmtDate(createdIso),
-            timeText: _fmtTime(createdIso),
-          ),
-          _TrackingStepTile(
-            stepNumber: '2',
-            title: 'Approved',
-            subtitle: isApprovedOrLater
-                ? 'Approved by Admin for dispatch.'
-                : isCancelled
-                    ? 'Order was cancelled before approval.'
-                    : 'Waiting for Admin approval.',
-            icon: Icons.verified_outlined,
-            iconBg: const Color(0xFFEFF6FF),
-            iconColor: const Color(0xFF1D4ED8),
-            isDone: isApprovedOrLater,
-            connectorActive: isDispatchedOrLater,
-            dateText: isApprovedOrLater ? _fmtDate(approvedDateIso) : '—',
-            timeText: isApprovedOrLater ? _fmtTime(approvedDateIso) : '',
-          ),
-          _TrackingStepTile(
-            stepNumber: '3',
-            title: 'Dispatched',
-            subtitle: isDispatchedOrLater
-                ? 'Your purchase order has been dispatched.'
-                : 'Not dispatched yet.',
-            icon: Icons.local_shipping_outlined,
-            iconBg: const Color(0xFFF0F9FF),
-            iconColor: const Color(0xFF0284C7),
-            isDone: isDispatchedOrLater,
-            connectorActive: isDelivered,
-            dateText: isDispatchedOrLater ? _fmtDate(updatedIso) : '—',
-            timeText: isDispatchedOrLater ? _fmtTime(updatedIso) : '',
-            extraChild: lrNo.isNotEmpty
-                ? Container(
-                    margin: const EdgeInsets.only(top: 10),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
+                          child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('L/R No.', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
-                              const SizedBox(height: 2),
-                              Text(
-                                lrNo,
-                                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                              Icon(st.icon, size: 18, color: st.fg),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  remark.isNotEmpty ? remark : 'Status: ${st.label}',
+                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: st.fg),
+                                ),
                               ),
                             ],
                           ),
                         ),
-                        IconButton(
-                          onPressed: () {
-                            Clipboard.setData(ClipboardData(text: lrNo));
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('L/R No. copied!')),
-                            );
-                          },
-                          icon: const Icon(Icons.copy_rounded, size: 18, color: Color(0xFF2563EB)),
+                      ],
+                      if (billNumber.isNotEmpty || courierName.isNotEmpty || lrNo.isNotEmpty || expDelivery.isNotEmpty) ...[
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 16),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                          ),
+                          child: Column(
+                            children: [
+                              if (billNumber.isNotEmpty)
+                                Row(
+                                  children: [
+                                    const Text('Bill No.: ', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                                    Expanded(
+                                      child: Text(
+                                        billNumber,
+                                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              if (courierName.isNotEmpty) ...[
+                                if (billNumber.isNotEmpty) const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    const Text('Courier: ', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                                    Expanded(
+                                      child: Text(
+                                        courierName,
+                                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                              if (expDelivery.isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    const Text('Expected Delivery: ', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                                    Text(
+                                      _fmtDate(expDelivery),
+                                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                              if (lrNo.isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                Row(
+                                  children: [
+                                    const Text('L/R No.: ', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                                    Expanded(
+                                      child: Text(
+                                        lrNo,
+                                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                                      ),
+                                    ),
+                                    InkWell(
+                                      onTap: () {
+                                        Clipboard.setData(ClipboardData(text: lrNo));
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(content: Text('L/R No. copied!')),
+                                        );
+                                      },
+                                      child: const Icon(Icons.copy_rounded, size: 17, color: Color(0xFF2563EB)),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ],
+                          ),
                         ),
                       ],
+                      _TrackingStepTile(
+                        stepNumber: '1',
+                        title: 'Order Placed',
+                        icon: Icons.receipt_long_outlined,
+                        iconBg: const Color(0xFFFEF3C7),
+                        iconColor: const Color(0xFFB45309),
+                        isDone: step1Active,
+                        lineFill: line1Fill,
+                        dateText: _fmtDate(createdIso),
+                        timeText: _fmtTime(createdIso),
+                      ),
+                      _TrackingStepTile(
+                        stepNumber: '2',
+                        title: 'Approved',
+                        icon: Icons.verified_outlined,
+                        iconBg: const Color(0xFFEFF6FF),
+                        iconColor: const Color(0xFF1D4ED8),
+                        isDone: step2Active,
+                        lineFill: line2Fill,
+                        dateText: isApprovedOrLater ? _fmtDate(approvedDateIso) : '—',
+                        timeText: isApprovedOrLater ? _fmtTime(approvedDateIso) : '',
+                      ),
+                      _TrackingStepTile(
+                        stepNumber: '3',
+                        title: 'Dispatched',
+                        icon: Icons.local_shipping_outlined,
+                        iconBg: const Color(0xFFF0F9FF),
+                        iconColor: const Color(0xFF0284C7),
+                        isDone: step3Active,
+                        lineFill: line3Fill,
+                        isTruckStep: true,
+                        truckDriveProgress: isDispatchedOrLater ? ((t - 0.52) / 0.18).clamp(0.0, 1.0) : 0.0,
+                        dateText: isDispatchedOrLater ? _fmtDate(updatedIso) : '—',
+                        timeText: isDispatchedOrLater ? _fmtTime(updatedIso) : '',
+                      ),
+                      _TrackingStepTile(
+                        stepNumber: '4',
+                        title: 'Delivered',
+                        icon: Icons.check_circle_rounded,
+                        iconBg: const Color(0xFFDCFCE7),
+                        iconColor: const Color(0xFF16A34A),
+                        isDone: step4Active,
+                        isLast: true,
+                        dateText: isDelivered ? _fmtDate(updatedIso) : '—',
+                        timeText: isDelivered ? _fmtTime(updatedIso) : '',
+                      ),
+                    ],
                     ),
-                  )
-                : null,
-          ),
-          _TrackingStepTile(
-            stepNumber: '4',
-            title: 'Delivered',
-            subtitle: isDelivered
-                ? 'Delivered and added to your stock.'
-                : 'Pending delivery.',
-            icon: Icons.check_circle_rounded,
-            iconBg: const Color(0xFFDCFCE7),
-            iconColor: const Color(0xFF16A34A),
-            isDone: isDelivered,
-            isLast: true,
-            dateText: isDelivered ? _fmtDate(updatedIso) : '—',
-            timeText: isDelivered ? _fmtTime(updatedIso) : '',
-          ),
-
-          const SizedBox(height: 20),
-
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: const Color(0xFFEFF6FF),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFDBEAFE)),
-            ),
-            child: const Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.info_rounded, size: 18, color: Color(0xFF2563EB)),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Note: Tracking updates may take some time to reflect.\nThank you for your patience.',
-                    style: TextStyle(fontSize: 12, color: Color(0xFF334155), height: 1.4),
                   ),
                 ),
               ],
-            ),
-          ),
-        ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -1341,80 +1537,98 @@ class _PurchaseTrackingScreen extends StatelessWidget {
 class _TrackingStepTile extends StatelessWidget {
   final String stepNumber;
   final String title;
-  final String subtitle;
   final IconData icon;
   final Color iconBg;
   final Color iconColor;
   final bool isDone;
-  final bool connectorActive;
+  final double lineFill;
   final bool isLast;
+  final bool isTruckStep;
+  final double truckDriveProgress;
   final String dateText;
   final String timeText;
-  final Widget? extraChild;
 
   const _TrackingStepTile({
     required this.stepNumber,
     required this.title,
-    required this.subtitle,
     required this.icon,
     required this.iconBg,
     required this.iconColor,
     required this.isDone,
-    this.connectorActive = false,
+    this.lineFill = 0.0,
     this.isLast = false,
+    this.isTruckStep = false,
+    this.truckDriveProgress = 0.0,
     required this.dateText,
     required this.timeText,
-    this.extraChild,
   });
 
   @override
   Widget build(BuildContext context) {
     final effectiveBg = isDone ? iconBg : const Color(0xFFF1F5F9);
     final effectiveIconColor = isDone ? iconColor : const Color(0xFF94A3B8);
-    final effectiveLineColor = connectorActive ? iconColor.withValues(alpha: 0.45) : const Color(0xFFE2E8F0);
     final effectiveTitleColor = isDone ? iconColor : const Color(0xFF64748B);
-    final effectiveSubtitleColor = isDone ? const Color(0xFF334155) : const Color(0xFF94A3B8);
+    final double truckOffsetX = isTruckStep ? (-10.0 * (1.0 - truckDriveProgress)) : 0.0;
 
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Column(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Column(
+          children: [
+            AnimatedScale(
+              scale: isDone ? 1.0 : 0.9,
+              duration: const Duration(milliseconds: 240),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 240),
+                width: 40,
+                height: 40,
+                clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
                   color: effectiveBg,
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: isDone ? iconColor.withValues(alpha: 0.3) : const Color(0xFFE2E8F0),
+                    color: isDone ? iconColor.withValues(alpha: 0.45) : const Color(0xFFE2E8F0),
+                    width: isDone ? 1.8 : 1,
                   ),
                 ),
-                child: Icon(icon, size: 20, color: effectiveIconColor),
+                child: Transform.translate(
+                  offset: Offset(truckOffsetX, 0),
+                  child: Icon(icon, size: 19, color: effectiveIconColor),
+                ),
               ),
-              if (!isLast)
-                Expanded(
-                  child: Container(
-                    width: 2.5,
-                    margin: const EdgeInsets.symmetric(vertical: 4),
-                    color: effectiveLineColor,
+            ),
+            if (!isLast)
+              Container(
+                width: 3,
+                height: 32,
+                margin: const EdgeInsets.symmetric(vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE2E8F0),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+                alignment: Alignment.topCenter,
+                child: Container(
+                  width: 3,
+                  height: 32 * lineFill.clamp(0.0, 1.0),
+                  decoration: BoxDecoration(
+                    color: iconColor.withValues(alpha: 0.75),
+                    borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-            ],
-          ),
+              ),
+          ],
+        ),
           const SizedBox(width: 14),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.only(bottom: 22),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              padding: const EdgeInsets.only(top: 8, bottom: 14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Text(
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Text(
                           '$stepNumber. $title',
                           style: TextStyle(
                             fontSize: 14.5,
@@ -1422,33 +1636,36 @@ class _TrackingStepTile extends StatelessWidget {
                             color: effectiveTitleColor,
                           ),
                         ),
+                        const SizedBox(width: 6),
+                        AnimatedScale(
+                          scale: isDone ? 1.0 : 0.0,
+                          duration: const Duration(milliseconds: 350),
+                          curve: Curves.easeOutBack,
+                          child: Icon(Icons.check_circle_rounded, size: 17, color: iconColor),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        dateText,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: isDone ? FontWeight.w600 : FontWeight.w500,
+                          color: isDone ? const Color(0xFF334155) : const Color(0xFF94A3B8),
+                        ),
                       ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            dateText,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: isDone ? FontWeight.w600 : FontWeight.w500,
-                              color: isDone ? const Color(0xFF334155) : const Color(0xFF94A3B8),
-                            ),
-                          ),
-                          if (timeText.isNotEmpty)
-                            Text(timeText, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
-                        ],
-                      ),
+                      if (timeText.isNotEmpty)
+                        Text(timeText, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
                     ],
                   ),
-                  const SizedBox(height: 3),
-                  Text(subtitle, style: TextStyle(fontSize: 12.5, color: effectiveSubtitleColor)),
-                  if (extraChild != null) extraChild!,
                 ],
               ),
             ),
           ),
         ],
-      ),
     );
   }
 }

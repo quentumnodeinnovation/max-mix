@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../providers/distributor_provider.dart';
 import '../utils/po_pdf_downloader.dart';
 import '../utils/status_master.dart';
@@ -214,12 +215,41 @@ class _ViewOrdersScreenState extends State<ViewOrdersScreen> {
   }
 
   void _openOrderDetailScreen(Map<String, dynamic> order) {
+    final orderId = (order['id'] as num?)?.toInt();
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => OrderDetailScreen(
           order: order,
           onStatusTap: () => _openEditOrderSheet(order),
           onOrderUpdated: () => _loadOrders(reset: true),
+          onHoldTap: () => _openReasonActionDialog(
+            order,
+            targetStatus: 'hold',
+            title: 'Hold Order',
+            hint: 'Enter reason to hold this order...',
+          ),
+          onCancelRequestTap: () => _openReasonActionDialog(
+            order,
+            targetStatus: 'cancel_request',
+            title: 'Cancel Request (Admin Approval)',
+            hint: 'Enter reason for cancellation request...',
+          ),
+          onGenerateBillTap: () async {
+            if (orderId != null) {
+              await _quickUpdateOrderStatus(orderId, 'invoiced');
+            }
+            _openInvoiceSheet(order);
+          },
+          onDispatchTap: () async {
+            if (orderId != null) {
+              await _quickUpdateOrderStatus(orderId, 'dispatched');
+            }
+          },
+          onResumeTap: () async {
+            if (orderId != null) {
+              await _quickUpdateOrderStatus(orderId, 'approved');
+            }
+          },
         ),
       ),
     );
@@ -491,45 +521,345 @@ class _ViewOrdersScreenState extends State<ViewOrdersScreen> {
               Container(
                 padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
                 decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFFE2E8F0)))),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () {
-                          Navigator.of(ctx).pop();
-                          _openEditOrderSheet(order);
-                        },
-                        icon: const Icon(Icons.edit_outlined, size: 16),
-                        label: const Text('Edit Order', style: TextStyle(fontWeight: FontWeight.w700)),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF1D4ED8),
-                          side: const BorderSide(color: Color(0xFFCBD5E1)),
-                          padding: const EdgeInsets.symmetric(vertical: 11),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                child: Builder(
+                  builder: (_) {
+                    final st = _normalizedStatus(order);
+                    final orderId = (order['id'] as num?)?.toInt();
+                    if (st == 'pending') {
+                      return Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              onPressed: () => _launchOrderWhatsApp(order, isDelivery: false),
+                              icon: const Icon(Icons.chat_rounded, size: 17),
+                              label: const Text('Send Approval on WhatsApp', style: TextStyle(fontWeight: FontWeight.w700)),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFF16A34A),
+                                padding: const EdgeInsets.symmetric(vertical: 11),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: () {
+                                Navigator.of(ctx).pop();
+                                _openEditOrderSheet(order);
+                              },
+                              icon: const Icon(Icons.edit_outlined, size: 16),
+                              label: const Text('Edit Order', style: TextStyle(fontWeight: FontWeight.w700)),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFF1D4ED8),
+                                side: const BorderSide(color: Color(0xFFCBD5E1)),
+                                padding: const EdgeInsets.symmetric(vertical: 11),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    }
+                    if (st == 'approved' || st == 'confirmed') {
+                      return Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: () {
+                                    Navigator.of(ctx).pop();
+                                    _openReasonActionDialog(
+                                      order,
+                                      targetStatus: 'hold',
+                                      title: 'Hold Order',
+                                      hint: 'Enter reason to hold this order...',
+                                    );
+                                  },
+                                  icon: const Icon(Icons.pause_circle_outline_rounded, size: 16),
+                                  label: const Text('Hold', style: TextStyle(fontWeight: FontWeight.w700)),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: const Color(0xFFD97706),
+                                    side: const BorderSide(color: Color(0xFFFDE68A)),
+                                    padding: const EdgeInsets.symmetric(vertical: 11),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: () {
+                                    Navigator.of(ctx).pop();
+                                    _openReasonActionDialog(
+                                      order,
+                                      targetStatus: 'cancel_request',
+                                      title: 'Cancel Request (Admin Approval)',
+                                      hint: 'Enter reason for cancellation request...',
+                                    );
+                                  },
+                                  icon: const Icon(Icons.cancel_outlined, size: 16),
+                                  label: const Text('Cancel Req', style: TextStyle(fontWeight: FontWeight.w700)),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: const Color(0xFFDC2626),
+                                    side: const BorderSide(color: Color(0xFFFECACA)),
+                                    padding: const EdgeInsets.symmetric(vertical: 11),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              onPressed: () async {
+                                Navigator.of(ctx).pop();
+                                if (orderId != null) {
+                                  await _quickUpdateOrderStatus(orderId, 'invoiced');
+                                }
+                                _openInvoiceSheet(order);
+                              },
+                              icon: const Icon(Icons.receipt_long_rounded, size: 17),
+                              label: const Text('Generate Bill & Move to Dispatch', style: TextStyle(fontWeight: FontWeight.w700)),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFF1D4ED8),
+                                padding: const EdgeInsets.symmetric(vertical: 11),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    }
+                    if (st == 'hold') {
+                      return Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () {
+                                Navigator.of(ctx).pop();
+                                _openReasonActionDialog(
+                                  order,
+                                  targetStatus: 'cancel_request',
+                                  title: 'Cancel Request (Admin Approval)',
+                                  hint: 'Enter reason for cancellation request...',
+                                );
+                              },
+                              icon: const Icon(Icons.cancel_outlined, size: 16),
+                              label: const Text('Cancel Req', style: TextStyle(fontWeight: FontWeight.w700)),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFFDC2626),
+                                side: const BorderSide(color: Color(0xFFFECACA)),
+                                padding: const EdgeInsets.symmetric(vertical: 11),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: () async {
+                                Navigator.of(ctx).pop();
+                                if (orderId != null) {
+                                  await _quickUpdateOrderStatus(orderId, 'approved');
+                                }
+                              },
+                              icon: const Icon(Icons.play_arrow_rounded, size: 17),
+                              label: const Text('Resume Order', style: TextStyle(fontWeight: FontWeight.w700)),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFF16A34A),
+                                padding: const EdgeInsets.symmetric(vertical: 11),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    }
+                    if (st == 'invoiced') {
+                      return SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: () async {
+                            Navigator.of(ctx).pop();
+                            if (orderId != null) {
+                              await _quickUpdateOrderStatus(orderId, 'dispatched');
+                            }
+                          },
+                          icon: const Icon(Icons.local_shipping_outlined, size: 17),
+                          label: const Text('Dispatch Order', style: TextStyle(fontWeight: FontWeight.w700)),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF7C3AED),
+                            padding: const EdgeInsets.symmetric(vertical: 11),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: () {
-                          Navigator.of(ctx).pop();
-                          _openInvoiceSheet(order);
-                        },
-                        icon: const Icon(Icons.description_outlined, size: 16),
-                        label: const Text('Make Invoice', style: TextStyle(fontWeight: FontWeight.w700)),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF16A34A),
-                          padding: const EdgeInsets.symmetric(vertical: 11),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      );
+                    }
+                    if (st == 'dispatched') {
+                      return SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: () => _launchOrderWhatsApp(order, isDelivery: true),
+                          icon: const Icon(Icons.chat_rounded, size: 17),
+                          label: const Text('Send Delivery Link on WhatsApp', style: TextStyle(fontWeight: FontWeight.w700)),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF16A34A),
+                            padding: const EdgeInsets.symmetric(vertical: 11),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
                         ),
-                      ),
-                    ),
-                  ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: () {
+                              Navigator.of(ctx).pop();
+                              _openInvoiceSheet(order);
+                            },
+                            icon: const Icon(Icons.description_outlined, size: 16),
+                            label: const Text('View Bill / Invoice', style: TextStyle(fontWeight: FontWeight.w700)),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFF16A34A),
+                              padding: const EdgeInsets.symmetric(vertical: 11),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _launchOrderWhatsApp(Map<String, dynamic> order, {required bool isDelivery}) async {
+    final agent = order['agent'] as Map<String, dynamic>?;
+    final rawPhone = (agent?['phone'] ?? '').toString().replaceAll(RegExp(r'\D+'), '');
+    if (rawPhone.length < 10) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Partner mobile number is not available.')),
+      );
+      return;
+    }
+    final phone10 = rawPhone.substring(rawPhone.length - 10);
+    final orderNo = (order['order_number'] ?? 'ORD').toString();
+    final total = (order['total_amount'] as num?)?.toDouble() ?? 0.0;
+    final pcs = (order['total_items'] as num?)?.toInt() ?? 0;
+    final link = isDelivery
+        ? (order['delivery_confirm_url'] ?? '').toString()
+        : (order['approval_url'] ?? '').toString();
+    final msg = isDelivery
+        ? 'Hello ${agent?['shop_name'] ?? 'Partner'},\nYour REDYON order $orderNo ($pcs pcs, ₹${total.toStringAsFixed(0)}) has been dispatched!\nPlease open this link & verify your registered mobile number ($phone10) to confirm delivery (Accept / Not Received):\n$link'
+        : 'Hello ${agent?['shop_name'] ?? 'Partner'},\nYour REDYON order $orderNo ($pcs pcs, ₹${total.toStringAsFixed(0)}) is pending your approval.\nPlease open this link & verify your registered mobile number ($phone10) to Approve or Reject:\n$link';
+    final uri = Uri.parse('https://wa.me/91$phone10?text=${Uri.encodeComponent(msg)}');
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened && mounted) {
+      await Clipboard.setData(ClipboardData(text: msg));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('WhatsApp app not found; message & link copied to clipboard!')),
+      );
+      if (link.isNotEmpty) {
+        await launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication);
+      }
+    }
+  }
+
+  Future<void> _quickUpdateOrderStatus(int orderId, String status, {String? remark}) async {
+    try {
+      final api = context.read<DistributorProvider>().api;
+      await api.updatePartnerOrder(
+        orderId,
+        status: status,
+        statusRemark: remark,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Order updated to ${status.toUpperCase()}'),
+          backgroundColor: const Color(0xFF16A34A),
+        ),
+      );
+      await _loadOrders(reset: true);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
+    }
+  }
+
+  void _openReasonActionDialog(
+    Map<String, dynamic> order, {
+    required String targetStatus,
+    required String title,
+    required String hint,
+  }) {
+    final orderId = (order['id'] as num?)?.toInt();
+    if (orderId == null) return;
+    final ctrl = TextEditingController();
+    String? err;
+    bool saving = false;
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: ctrl,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  hintText: hint,
+                  errorText: err,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      final reason = ctrl.text.trim();
+                      if (reason.isEmpty) {
+                        setDialogState(() => err = 'Reason is required');
+                        return;
+                      }
+                      setDialogState(() => saving = true);
+                      Navigator.of(ctx).pop();
+                      await _quickUpdateOrderStatus(orderId, targetStatus, remark: reason);
+                    },
+              child: const Text('Submit'),
+            ),
+          ],
         ),
       ),
     );
@@ -553,7 +883,10 @@ class _ViewOrdersScreenState extends State<ViewOrdersScreen> {
       ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
-          final needsRemark = selectedStatus == 'cancelled' || selectedStatus == 'delayed' || selectedStatus == 'hold';
+          final needsRemark = selectedStatus == 'cancelled' ||
+              selectedStatus == 'cancel_request' ||
+              selectedStatus == 'delayed' ||
+              selectedStatus == 'hold';
           return SafeArea(
             top: false,
             child: SingleChildScrollView(
@@ -581,6 +914,7 @@ class _ViewOrdersScreenState extends State<ViewOrdersScreen> {
                         ('cancelled', 'Cancel'),
                         ('delayed', 'Delayed'),
                         ('hold', 'Hold'),
+                        ('cancel_request', 'Cancel Request'),
                       ])
                         ChoiceChip(
                           label: Text(st.$2, style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -1365,6 +1699,31 @@ class _ViewOrdersScreenState extends State<ViewOrdersScreen> {
                                                 }),
                                               ],
                                               const Spacer(),
+                                              if (_normalizedStatus(order) == 'pending' || _normalizedStatus(order) == 'dispatched') ...[
+                                                Tooltip(
+                                                  message: _normalizedStatus(order) == 'pending'
+                                                      ? 'Send Approval on WhatsApp'
+                                                      : 'Send Delivery Link on WhatsApp',
+                                                  child: InkWell(
+                                                    onTap: () => _launchOrderWhatsApp(
+                                                      order,
+                                                      isDelivery: _normalizedStatus(order) == 'dispatched',
+                                                    ),
+                                                    borderRadius: BorderRadius.circular(8),
+                                                    child: Container(
+                                                      width: 38,
+                                                      height: 36,
+                                                      decoration: BoxDecoration(
+                                                        color: const Color(0xFFECFDF5),
+                                                        borderRadius: BorderRadius.circular(8),
+                                                        border: Border.all(color: const Color(0xFFA7F3D0)),
+                                                      ),
+                                                      child: const Icon(Icons.chat_rounded, size: 18, color: Color(0xFF16A34A)),
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                              ],
                                               Tooltip(
                                                 message: 'View Order',
                                                 child: InkWell(

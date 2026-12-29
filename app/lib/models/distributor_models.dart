@@ -977,6 +977,7 @@ class PartnerFeedbackModel {
   final String subject;
   final String review;
   final String status;
+  final String? adminReply;
   final String? attachmentName;
   final String? attachmentUrl;
   final int attachmentSizeBytes;
@@ -991,6 +992,7 @@ class PartnerFeedbackModel {
     required this.subject,
     required this.review,
     this.status = 'New',
+    this.adminReply,
     this.attachmentName,
     this.attachmentUrl,
     this.attachmentSizeBytes = 0,
@@ -1006,6 +1008,7 @@ class PartnerFeedbackModel {
         'subject': subject,
         'review': review,
         'status': status,
+        'admin_reply': adminReply,
         'attachment_name': attachmentName,
         'attachment_url': attachmentUrl,
         'attachment_size_bytes': attachmentSizeBytes,
@@ -1026,6 +1029,7 @@ class PartnerFeedbackModel {
       subject: json['subject']?.toString() ?? '',
       review: json['review']?.toString() ?? '',
       status: json['status']?.toString() ?? 'New',
+      adminReply: json['admin_reply']?.toString(),
       attachmentName: json['attachment_name']?.toString(),
       attachmentUrl: json['attachment_url']?.toString(),
       attachmentSizeBytes:

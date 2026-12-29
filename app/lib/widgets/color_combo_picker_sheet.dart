@@ -539,50 +539,79 @@ Future<List<Map<String, dynamic>>?> showComboAndSizePickerSheet({
                                         Wrap(
                                           spacing: 8,
                                           runSpacing: 8,
-                                          children: members.map((variant) {
-                                            return SizedBox(
-                                              width: 62,
-                                              child: Column(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  ClipRRect(
-                                                    borderRadius: BorderRadius.circular(8),
-                                                    child: Container(
-                                                      width: 58,
-                                                      height: 48,
-                                                      color: Colors.white,
-                                                      child: (variant.imageUrl ?? '').isNotEmpty
-                                                          ? Image.network(variant.imageUrl!, fit: BoxFit.cover)
-                                                          : const Icon(Icons.palette_outlined, size: 20, color: Color(0xFF64748B)),
+                                          children: members.asMap().entries.map((entry) {
+                                            final mIdx = entry.key;
+                                            final variant = entry.value;
+                                            return GestureDetector(
+                                              onTap: () => _showComboPhotoPreviewDialog(
+                                                ctx,
+                                                groupName: groupName,
+                                                members: members,
+                                                initialIndex: mIdx,
+                                                fallbackImageUrl: item.imageUrl,
+                                              ),
+                                              child: SizedBox(
+                                                width: 62,
+                                                child: Column(
+                                                  mainAxisSize: MainAxisSize.min,
+                                                  children: [
+                                                    Stack(
+                                                      children: [
+                                                        ClipRRect(
+                                                          borderRadius: BorderRadius.circular(8),
+                                                          child: Container(
+                                                            width: 58,
+                                                            height: 48,
+                                                            color: Colors.white,
+                                                            child: (variant.imageUrl ?? '').isNotEmpty
+                                                                ? Image.network(variant.imageUrl!, fit: BoxFit.cover)
+                                                                : (item.imageUrl ?? '').isNotEmpty
+                                                                    ? Image.network(item.imageUrl!, fit: BoxFit.cover)
+                                                                    : const Icon(Icons.palette_outlined, size: 20, color: Color(0xFF64748B)),
+                                                          ),
+                                                        ),
+                                                        Positioned(
+                                                          right: 2,
+                                                          bottom: 2,
+                                                          child: Container(
+                                                            padding: const EdgeInsets.all(2),
+                                                            decoration: BoxDecoration(
+                                                              color: Colors.black.withValues(alpha: 0.55),
+                                                              borderRadius: BorderRadius.circular(4),
+                                                            ),
+                                                            child: const Icon(Icons.zoom_in_rounded, size: 11, color: Colors.white),
+                                                          ),
+                                                        ),
+                                                      ],
                                                     ),
-                                                  ),
-                                                  const SizedBox(height: 4),
-                                                  Row(
-                                                    mainAxisAlignment: MainAxisAlignment.center,
-                                                    children: [
-                                                      if (variant.swatchColorValue != null)
-                                                        Container(
-                                                          width: variant.isHexOnlyName ? 13 : 8,
-                                                          height: variant.isHexOnlyName ? 13 : 8,
-                                                          margin: variant.isHexOnlyName ? EdgeInsets.zero : const EdgeInsets.only(right: 3),
-                                                          decoration: BoxDecoration(
-                                                            color: Color(variant.swatchColorValue!),
-                                                            shape: BoxShape.circle,
-                                                            border: Border.all(color: const Color(0xFFCBD5E1), width: 0.7),
+                                                    const SizedBox(height: 4),
+                                                    Row(
+                                                      mainAxisAlignment: MainAxisAlignment.center,
+                                                      children: [
+                                                        if (variant.swatchColorValue != null)
+                                                          Container(
+                                                            width: variant.isHexOnlyName ? 13 : 8,
+                                                            height: variant.isHexOnlyName ? 13 : 8,
+                                                            margin: variant.isHexOnlyName ? EdgeInsets.zero : const EdgeInsets.only(right: 3),
+                                                            decoration: BoxDecoration(
+                                                              color: Color(variant.swatchColorValue!),
+                                                              shape: BoxShape.circle,
+                                                              border: Border.all(color: const Color(0xFFCBD5E1), width: 0.7),
+                                                            ),
                                                           ),
-                                                        ),
-                                                      if (!variant.isHexOnlyName)
-                                                        Flexible(
-                                                          child: Text(
-                                                            variant.name,
-                                                            maxLines: 1,
-                                                            overflow: TextOverflow.ellipsis,
-                                                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
+                                                        if (!variant.isHexOnlyName)
+                                                          Flexible(
+                                                            child: Text(
+                                                              variant.name,
+                                                              maxLines: 1,
+                                                              overflow: TextOverflow.ellipsis,
+                                                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
+                                                            ),
                                                           ),
-                                                        ),
-                                                    ],
-                                                  ),
-                                                ],
+                                                      ],
+                                                    ),
+                                                  ],
+                                                ),
                                               ),
                                             );
                                           }).toList(),
@@ -784,6 +813,194 @@ Future<List<Map<String, dynamic>>?> showComboAndSizePickerSheet({
                     ],
                   ),
                 ),
+              ],
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+void _showComboPhotoPreviewDialog(
+  BuildContext context, {
+  required String groupName,
+  required List<ColorVariantModel> members,
+  required int initialIndex,
+  String? fallbackImageUrl,
+}) {
+  final pageCtrl = PageController(initialPage: initialIndex);
+  int currentIdx = initialIndex;
+
+  showDialog<void>(
+    context: context,
+    barrierColor: Colors.black.withValues(alpha: 0.88),
+    builder: (dialogCtx) => StatefulBuilder(
+      builder: (dialogCtx, setDialogState) {
+        final activeVariant = members[currentIdx];
+        final activeImg = (activeVariant.imageUrl ?? '').isNotEmpty
+            ? activeVariant.imageUrl!
+            : (fallbackImageUrl ?? '');
+
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 24),
+          child: SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (activeVariant.swatchColorValue != null) ...[
+                            Container(
+                              width: 12,
+                              height: 12,
+                              decoration: BoxDecoration(
+                                color: Color(activeVariant.swatchColorValue!),
+                                shape: BoxShape.circle,
+                                border: Border.all(color: Colors.white, width: 1.2),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          Text(
+                            '$groupName • ${activeVariant.isHexOnlyName ? 'Color ${currentIdx + 1}' : activeVariant.name}',
+                            style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      '${currentIdx + 1} / ${members.length}',
+                      style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(width: 6),
+                    IconButton(
+                      onPressed: () => Navigator.of(dialogCtx).pop(),
+                      icon: const Icon(Icons.close_rounded, color: Colors.white),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: MediaQuery.of(dialogCtx).size.height * 0.56,
+                  child: PageView.builder(
+                    controller: pageCtrl,
+                    itemCount: members.length,
+                    onPageChanged: (idx) => setDialogState(() => currentIdx = idx),
+                    itemBuilder: (_, idx) {
+                      final v = members[idx];
+                      final url = (v.imageUrl ?? '').isNotEmpty ? v.imageUrl! : (fallbackImageUrl ?? '');
+                      return ClipRRect(
+                        borderRadius: BorderRadius.circular(18),
+                        child: Container(
+                          color: const Color(0xFF0F172A),
+                          child: url.isNotEmpty
+                              ? InteractiveViewer(
+                                  minScale: 1.0,
+                                  maxScale: 4.0,
+                                  child: Image.network(
+                                    url,
+                                    fit: BoxFit.contain,
+                                    errorBuilder: (_, _, _) => const Center(
+                                      child: Icon(Icons.broken_image_outlined, size: 52, color: Colors.white54),
+                                    ),
+                                  ),
+                                )
+                              : Center(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (v.swatchColorValue != null)
+                                        Container(
+                                          width: 68,
+                                          height: 68,
+                                          decoration: BoxDecoration(
+                                            color: Color(v.swatchColorValue!),
+                                            shape: BoxShape.circle,
+                                            border: Border.all(color: Colors.white, width: 2.5),
+                                          ),
+                                        )
+                                      else
+                                        const Icon(Icons.palette_outlined, size: 52, color: Colors.white54),
+                                      const SizedBox(height: 10),
+                                      Text(
+                                        v.name,
+                                        style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 64,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: members.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (_, idx) {
+                      final v = members[idx];
+                      final url = (v.imageUrl ?? '').isNotEmpty ? v.imageUrl! : (fallbackImageUrl ?? '');
+                      final selected = idx == currentIdx;
+                      return GestureDetector(
+                        onTap: () => pageCtrl.animateToPage(
+                          idx,
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOut,
+                        ),
+                        child: Container(
+                          width: 58,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF1E293B),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: selected ? const Color(0xFF60A5FA) : Colors.white24,
+                              width: selected ? 2.2 : 1,
+                            ),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: url.isNotEmpty
+                              ? Image.network(url, fit: BoxFit.cover)
+                              : Center(
+                                  child: Container(
+                                    width: 24,
+                                    height: 24,
+                                    decoration: BoxDecoration(
+                                      color: v.swatchColorValue != null
+                                          ? Color(v.swatchColorValue!)
+                                          : const Color(0xFF64748B),
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                if (activeImg.isNotEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Text(
+                      'Pinch to zoom • Swipe for more colors',
+                      style: TextStyle(color: Colors.white60, fontSize: 11),
+                    ),
+                  ),
               ],
             ),
           ),

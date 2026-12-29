@@ -18,7 +18,7 @@
 .cv-combo-box {
     background: #FFFFFF;
     border: 1.5px solid #CBD5E1;
-    border-radius: 12px;
+    border-radius: 2px;
     padding: 10px;
     margin-bottom: 10px;
 }
@@ -38,7 +38,7 @@
 }
 .cv-combo-min-badge {
     padding: 3px 8px;
-    border-radius: 999px;
+    border-radius: 2px;
     background: #EFF6FF;
     color: #1D4ED8;
     font-size: 11px;
@@ -48,7 +48,7 @@
 .color-variant-row {
     background: #F8FAFC;
     border: 1px solid #E2E8F0;
-    border-radius: 10px;
+    border-radius: 2px;
     padding: 8px;
     display: flex;
     flex-direction: column;
@@ -68,7 +68,7 @@
     width: 40px;
     height: 40px;
     flex-shrink: 0;
-    border-radius: 8px;
+    border-radius: 2px;
     border: 1.5px dashed #CBD5E1;
     background: #FFFFFF;
     display: flex;
@@ -90,7 +90,7 @@
     gap: 5px;
     background: #FFFFFF;
     border: 1px solid #CBD5E1;
-    border-radius: 8px;
+    border-radius: 2px;
     padding: 2px 6px;
     height: 34px;
 }
@@ -101,7 +101,7 @@
     background: transparent;
     padding: 0;
     cursor: pointer;
-    border-radius: 5px;
+    border-radius: 2px;
     flex-shrink: 0;
 }
 .cv-code-text {
@@ -121,7 +121,7 @@
     height: 34px;
     flex: 1;
     padding: 0 8px;
-    border-radius: 8px;
+    border-radius: 2px;
     border: 1px solid #CBD5E1;
     background: #FFFFFF;
     color: #1D4ED8;

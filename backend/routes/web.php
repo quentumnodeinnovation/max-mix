@@ -1,12 +1,14 @@
 <?php
 
 use App\Http\Controllers\Web\AdminExchangeController;
+use App\Http\Controllers\Web\AdminDistributorStockController;
 use App\Http\Controllers\Web\AdminOrderController;
 use App\Http\Controllers\Web\AdminPurchaseController;
 use App\Http\Controllers\Web\AuthController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\InventoryController;
 use App\Http\Controllers\Web\PartnerController;
+use App\Http\Controllers\Web\PartnerOrderPublicController;
 use App\Http\Controllers\Web\ProductCategoryController;
 use App\Http\Controllers\Web\ProductFabricController;
 use App\Http\Controllers\Web\ProductFitController;
@@ -24,6 +26,16 @@ Route::get('/', function () {
         ? redirect()->route('dashboard')
         : redirect()->route('login');
 })->name('home');
+
+Route::prefix('partner-order')->name('partner-order.')->group(function () {
+    Route::get('/approve/{token}', [PartnerOrderPublicController::class, 'showApproval'])->name('approve.show');
+    Route::post('/approve/{token}/verify', [PartnerOrderPublicController::class, 'verifyApprovalPhone'])->name('approve.verify');
+    Route::post('/approve/{token}/action', [PartnerOrderPublicController::class, 'submitApprovalAction'])->name('approve.action');
+
+    Route::get('/delivery/{token}', [PartnerOrderPublicController::class, 'showDelivery'])->name('delivery.show');
+    Route::post('/delivery/{token}/verify', [PartnerOrderPublicController::class, 'verifyDeliveryPhone'])->name('delivery.verify');
+    Route::post('/delivery/{token}/action', [PartnerOrderPublicController::class, 'submitDeliveryAction'])->name('delivery.action');
+});
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -60,6 +72,8 @@ Route::middleware('auth')->group(function () {
 
     // Partners Management (All Partners)
     Route::get('/partners', [PartnerController::class, 'index'])->name('partners.index');
+    Route::get('/partners/reviews', [PartnerController::class, 'reviews'])->name('partners.reviews');
+    Route::patch('/partners/reviews/{feedback}/reply', [PartnerController::class, 'replyReview'])->name('partners.reviews.reply');
     Route::get('/partners/{partner}', [PartnerController::class, 'show'])->name('partners.show');
     Route::get('/partners/{partner}/edit', [PartnerController::class, 'edit'])->name('partners.edit');
     Route::put('/partners/{partner}', [PartnerController::class, 'update'])->name('partners.update');
@@ -73,9 +87,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/inventory/distributors-search', [InventoryController::class, 'searchDistributors'])->name('inventory.distributors-search');
     Route::get('/inventory/stock-history', [InventoryController::class, 'stockHistory'])->name('inventory.stock-history');
     Route::post('/inventory/products', [InventoryController::class, 'storeProduct'])->name('inventory.products.store');
+    Route::get('/inventory/products/{item}/history', [InventoryController::class, 'productHistory'])->name('inventory.products.history');
     Route::get('/inventory/products/{item}', [InventoryController::class, 'showProduct'])->name('inventory.products.show');
     Route::get('/inventory/products/{item}/edit', [InventoryController::class, 'editProduct'])->name('inventory.products.edit');
     Route::put('/inventory/products/{item}', [InventoryController::class, 'updateProduct'])->name('inventory.products.update');
+    Route::patch('/inventory/products/{item}/toggle-status', [InventoryController::class, 'toggleProductStatus'])->name('inventory.products.toggle-status');
     Route::post('/inventory/stock/assign', [InventoryController::class, 'assignStock'])->name('inventory.stock.assign');
     Route::delete('/inventory/products/{item}', [InventoryController::class, 'destroyProduct'])->name('inventory.products.destroy');
 
@@ -90,10 +106,17 @@ Route::middleware('auth')->group(function () {
     Route::post('/orders/{order}/items', [AdminOrderController::class, 'addItem'])->name('orders.items.add');
     Route::put('/orders/{order}', [AdminOrderController::class, 'update'])->name('orders.update');
     Route::patch('/orders/edit-requests/{editRequest}/review', [AdminOrderController::class, 'reviewEditRequest'])->name('orders.edit-requests.review');
+    Route::patch('/orders/{order}/cancel-request/review', [AdminOrderController::class, 'reviewCancelRequest'])->name('orders.cancel-requests.review');
+
+    // Admin Distributor Stock
+    Route::get('/distributor-stock', [AdminDistributorStockController::class, 'index'])->name('distributor-stock.index');
+    Route::get('/distributor-stock/history', [AdminDistributorStockController::class, 'history'])->name('distributor-stock.history');
+    Route::get('/distributor-stock/view', [AdminDistributorStockController::class, 'show'])->name('distributor-stock.show');
 
     // Admin Distributor Purchases
     Route::get('/purchases', [AdminPurchaseController::class, 'index'])->name('purchases.index');
     Route::get('/purchases/catalog-search', [AdminPurchaseController::class, 'searchCatalog'])->name('purchases.catalog-search');
+    Route::get('/purchases/{purchase}/details', [AdminPurchaseController::class, 'details'])->name('purchases.details');
     Route::get('/purchases/{purchase}/edit', [AdminPurchaseController::class, 'edit'])->name('purchases.edit');
     Route::put('/purchases/{purchase}', [AdminPurchaseController::class, 'update'])->name('purchases.update');
     Route::post('/purchases/{purchase}/items', [AdminPurchaseController::class, 'addItem'])->name('purchases.items.add');
@@ -104,6 +127,10 @@ Route::middleware('auth')->group(function () {
 
     // Admin Stock Exchanges
     Route::get('/exchanges', [AdminExchangeController::class, 'index'])->name('exchanges.index');
+    Route::get('/exchanges/offers', [AdminExchangeController::class, 'offers'])->name('exchanges.offers');
+    Route::patch('/exchanges/offers/{offer}/review', [AdminExchangeController::class, 'reviewOffer'])->name('exchanges.offers.review');
+    Route::get('/exchanges/{exchange}/edit', [AdminExchangeController::class, 'edit'])->name('exchanges.edit');
+    Route::put('/exchanges/{exchange}', [AdminExchangeController::class, 'update'])->name('exchanges.update');
     Route::patch('/exchanges/{exchange}/review', [AdminExchangeController::class, 'review'])->name('exchanges.review');
 
     // Pincode Lookup (Postal API), Geocode Proxy & Places/Shops Search

@@ -16,12 +16,63 @@ class VisitController extends Controller
     /**
      * Display a listing of distributor market visits with Pending / Approved tabs.
      */
-    public function index(Request $request): View
+    public function index(Request $request): View|JsonResponse
     {
+        if ($request->boolean('distributor_autocomplete')) {
+            $qTerm = trim((string) $request->query('q', ''));
+            $items = User::where('role', 'distributor')
+                ->when($qTerm !== '', function ($q) use ($qTerm) {
+                    $q->where(function ($sub) use ($qTerm) {
+                        $sub->where('name', 'like', "%{$qTerm}%")
+                            ->orWhere('distributor_code', 'like', "%{$qTerm}%")
+                            ->orWhere('city', 'like', "%{$qTerm}%");
+                    });
+                })
+                ->orderBy('name')
+                ->limit(10)
+                ->get(['id', 'name', 'distributor_code', 'city']);
+
+            return response()->json(['items' => $items]);
+        }
+
+        if ($request->boolean('autocomplete')) {
+            $qTerm = trim((string) $request->query('q', ''));
+            $items = Agent::with('distributor:id,name,distributor_code')
+                ->when($qTerm !== '', function ($q) use ($qTerm) {
+                    $q->where(function ($sub) use ($qTerm) {
+                        $sub->where('shop_name', 'like', "%{$qTerm}%")
+                            ->orWhere('owner_name', 'like', "%{$qTerm}%")
+                            ->orWhere('phone', 'like', "%{$qTerm}%")
+                            ->orWhere('agent_code', 'like', "%{$qTerm}%")
+                            ->orWhere('city', 'like', "%{$qTerm}%")
+                            ->orWhereHas('distributor', function ($d) use ($qTerm) {
+                                $d->where('name', 'like', "%{$qTerm}%")
+                                    ->orWhere('distributor_code', 'like', "%{$qTerm}%");
+                            });
+                    });
+                })
+                ->latest()
+                ->limit(10)
+                ->get(['id', 'distributor_id', 'shop_name', 'owner_name', 'agent_code', 'phone', 'city'])
+                ->map(fn (Agent $a) => [
+                    'id' => $a->id,
+                    'shop_name' => $a->shop_name,
+                    'owner_name' => $a->owner_name,
+                    'agent_code' => $a->agent_code,
+                    'phone' => $a->phone,
+                    'city' => $a->city,
+                    'distributor_name' => $a->distributor?->name,
+                ]);
+
+            return response()->json(['items' => $items]);
+        }
+
         $tab = $request->get('tab', 'pending');
         $search = trim($request->get('search', ''));
         $distributorId = $request->get('distributor_id');
         $geofenceFilter = $request->get('geofence');
+        $fromDate = trim((string) $request->get('from_date', ''));
+        $toDate = trim((string) $request->get('to_date', ''));
 
         // Query base
         $baseQuery = Agent::with(['distributor', 'nearestConflictAgent']);
@@ -44,6 +95,14 @@ class VisitController extends Controller
 
         if ($distributorId) {
             $baseQuery->where('distributor_id', $distributorId);
+        }
+
+        if ($fromDate !== '') {
+            $baseQuery->whereDate('created_at', '>=', $fromDate);
+        }
+
+        if ($toDate !== '') {
+            $baseQuery->whereDate('created_at', '<=', $toDate);
         }
 
         if ($geofenceFilter === 'green') {
@@ -76,7 +135,7 @@ class VisitController extends Controller
             $visitsQuery->where('status', 'cancelled');
         } // 'all' displays everything
 
-        $visits = $visitsQuery->latest()->paginate(15)->withQueryString();
+        $visits = $visitsQuery->latest()->paginate(20)->withQueryString();
 
         $distributors = User::where('role', 'distributor')
             ->orderBy('name')
@@ -129,6 +188,18 @@ class VisitController extends Controller
                 ],
             ];
         });
+
+        if ($request->boolean('load_more') || $request->ajax() || $request->wantsJson()) {
+            $html = view('visits._rows', compact('visits', 'tab'))->render();
+            return response()->json([
+                'html' => $html,
+                'visits_json' => $visitsJson->values(),
+                'has_more' => $visits->hasMorePages(),
+                'next_page' => $visits->currentPage() + 1,
+                'total' => $visits->total(),
+                'count' => $visits->count(),
+            ]);
+        }
 
         return view('visits.index', [
             'visits' => $visits,
@@ -221,6 +292,25 @@ class VisitController extends Controller
 
         $status = $validated['status'];
         $remark = trim($validated['admin_remark'] ?? '');
+        $currentStatus = strtolower((string) $visit->status);
+
+        // Enforce strict transition rules:
+        // - Approved visits can ONLY be cancelled
+        // - Rejected or Cancelled visits cannot be changed
+        if ($currentStatus === 'approved' && ! in_array($status, ['approved', 'cancelled'], true)) {
+            $errMsg = 'Approved visits can only be cancelled.';
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json(['success' => false, 'message' => $errMsg], 422);
+            }
+            return back()->with('error', $errMsg);
+        }
+        if (in_array($currentStatus, ['rejected', 'cancelled'], true) && $status !== $currentStatus) {
+            $errMsg = ucfirst($currentStatus) . ' visits cannot be changed.';
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json(['success' => false, 'message' => $errMsg], 422);
+            }
+            return back()->with('error', $errMsg);
+        }
 
         // Mandatory remark validation for Cancelled or Rejected
         if (in_array($status, ['rejected', 'cancelled'], true) && empty($remark)) {

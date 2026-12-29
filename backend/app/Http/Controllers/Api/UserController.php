@@ -76,13 +76,15 @@ class UserController extends Controller
         $distCode = trim((string) ($validated['distributor_code'] ?? ''));
 
         if ($role === 'distributor' && $distCode === '') {
-            $count = User::whereNotNull('distributor_code')->count() + 1;
-            $distCode = sprintf('RD-DIST-%02d', $count);
-            // Ensure uniqueness
-            while (User::where('distributor_code', $distCode)->exists()) {
-                $count++;
-                $distCode = sprintf('RD-DIST-%02d', $count);
-            }
+            $existingNumbers = User::whereNotNull('distributor_code')
+                ->pluck('distributor_code')
+                ->map(fn (string $code) => preg_match('/^RD-AREA-(\d+)$/i', $code, $m) ? (int) $m[1] : 0)
+                ->all();
+            $next = empty($existingNumbers) ? 1 : (max($existingNumbers) + 1);
+            do {
+                $distCode = sprintf('RD-AREA-%02d', $next);
+                $next++;
+            } while (User::where('distributor_code', $distCode)->exists());
         }
 
         $user = User::create([

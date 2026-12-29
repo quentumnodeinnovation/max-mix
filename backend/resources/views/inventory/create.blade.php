@@ -30,24 +30,37 @@
     }
     .orn-card {
         background: #fff;
-        border: 1px solid #E2E8F0;
-        border-radius: 14px;
-        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        border: 1px solid #CBD5E1;
+        border-radius: 2px;
+        box-shadow: none;
         overflow: hidden;
     }
+    .profile-sub-toolbar .btn,
+    .main-content .btn,
+    .main-content .form-control,
+    .main-content input,
+    .main-content select,
+    .main-content textarea {
+        border-radius: 2px !important;
+    }
+    .main-content {
+        padding-top: 12px !important;
+    }
     .orn-card-header {
-        padding: 14px 20px;
-        border-bottom: 1px solid #E2E8F0;
-        background: #fff;
+        padding: 11px 18px;
+        border-bottom: 1px solid #CBD5E1;
+        background: #F8FAFC;
         display: flex;
         align-items: center;
         justify-content: space-between;
     }
     .orn-card-title {
         margin: 0;
-        font-size: 14.5px;
+        font-size: 13px;
         font-weight: 800;
-        color: #1D4ED8;
+        color: #0F172A;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
     }
     .orn-card-body {
         padding: 20px;
@@ -72,7 +85,7 @@
         width: 100%;
         height: 190px;
         border: 1.5px dashed #CBD5E1;
-        border-radius: 12px;
+        border-radius: 2px;
         background: #F8FAFC;
         display: flex;
         align-items: center;
@@ -98,7 +111,7 @@
         position: relative;
         width: 70px;
         height: 70px;
-        border-radius: 10px;
+        border-radius: 2px;
         overflow: hidden;
         border: 1px solid #CBD5E1;
         background: #F8FAFC;
@@ -140,7 +153,7 @@
         gap: 8px;
         width: 100%;
         padding: 10px 14px;
-        border-radius: 10px;
+        border-radius: 2px;
         border: 1.5px dashed #93C5FD;
         background: #EFF6FF;
         color: #1D4ED8;
@@ -166,13 +179,13 @@
 
 <div style="display:flex;flex-direction:column;gap:18px;">
     @if (session('success'))
-        <div style="background:#ECFDF5;border:1px solid #A7F3D0;color:#065F46;padding:12px 16px;border-radius:10px;font-weight:600;font-size:13.5px;">
+        <div style="background:#ECFDF5;border:1px solid #A7F3D0;color:#065F46;padding:12px 16px;border-radius:2px;font-weight:600;font-size:13.5px;">
             {{ session('success') }}
         </div>
     @endif
 
     @if ($errors->any())
-        <div style="background:#FEF2F2;border:1px solid #FECACA;color:#991B1B;padding:12px 16px;border-radius:10px;font-size:13px;">
+        <div style="background:#FEF2F2;border:1px solid #FECACA;color:#991B1B;padding:12px 16px;border-radius:2px;font-size:13px;">
             <ul style="margin:0;padding-left:18px;">
                 @foreach ($errors->all() as $err)
                     <li>{{ $err }}</li>
@@ -193,7 +206,7 @@
                 <div class="orn-card-body">
                     <div class="orn-form-grid">
                         <!-- 1. Item Type & Publish Status at the VERY TOP -->
-                        <div class="orn-span-3" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:14px;display:grid;grid-template-columns:repeat(auto-fit, minmax(190px, 1fr));gap:14px;">
+                        <div class="orn-span-3" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:2px;padding:14px;display:grid;grid-template-columns:repeat(auto-fit, minmax(190px, 1fr));gap:14px;">
                             <div>
                                 <label class="orn-label">Item Type (Stock vs Forward) *</label>
                                 <select name="stock_type" id="stockTypeSelect" required class="form-control" style="width:100%;" onchange="toggleForwardFields()">
@@ -202,10 +215,10 @@
                                 </select>
                             </div>
                             <div>
-                                <label class="orn-label">Publish Status *</label>
+                                <label class="orn-label">Product Status *</label>
                                 <select name="is_active" required class="form-control" style="width:100%;">
-                                    <option value="0" {{ old('is_active', '0') === '0' ? 'selected' : '' }}>Draft (Hidden in App)</option>
-                                    <option value="1" {{ old('is_active', '0') === '1' ? 'selected' : '' }}>Publish (Visible in App)</option>
+                                    <option value="0" {{ old('is_active', '0') === '0' ? 'selected' : '' }}>Draft</option>
+                                    <option value="1" {{ old('is_active', '0') === '1' ? 'selected' : '' }}>Active</option>
                                 </select>
                             </div>
                             <div id="forwardDaysWrap" style="display:{{ old('stock_type') === 'forward' ? 'block' : 'none' }};">
@@ -224,13 +237,8 @@
                         </div>
 
                         <div class="orn-span-3">
-                            <label class="orn-label">Product Name * <span style="font-weight:500;color:#64748B;">(Select saved or type new)</span></label>
-                            <input type="text" name="name" list="savedNamesList" value="{{ old('name') }}" required placeholder="Enter full product name (e.g. Oxford Solid Shirt)" class="form-control" style="width:100%;">
-                            <datalist id="savedNamesList">
-                                @foreach (($saved['names'] ?? []) as $opt)
-                                    <option value="{{ $opt }}">
-                                @endforeach
-                            </datalist>
+                            <label class="orn-label">Product Name *</label>
+                            <input type="text" name="name" autocomplete="off" value="{{ old('name') }}" required placeholder="Enter full product name (e.g. Oxford Solid Shirt)" class="form-control" style="width:100%;">
                         </div>
 
                         <div>
@@ -316,7 +324,7 @@
                         </div>
 
                         <!-- Size Ratios & Set-wise Minimum Qty (Cloneable Single-Line Rows) -->
-                        <div class="orn-span-3" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:14px;">
+                        <div class="orn-span-3" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:2px;padding:14px;">
                             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
                                 <label class="orn-label" style="margin:0;">Size Ratios (Add 1 or more sets) *</label>
                                 <button type="button" onclick="addSizeRatioRow('')" class="btn btn-primary btn-sm" title="Clone / Add Size Ratio Row" style="height:30px;min-width:34px;font-size:16px;font-weight:700;padding:0 10px;line-height:1;">+</button>

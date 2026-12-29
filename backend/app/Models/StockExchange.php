@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class StockExchange extends Model
 {
@@ -18,6 +19,7 @@ class StockExchange extends Model
         'video_path',
         'status',
         'admin_remark',
+        'review_history',
         'payment_details',
         'transport_details',
         'dispatched_at',
@@ -34,6 +36,7 @@ class StockExchange extends Model
         'offered_quantity' => 'integer',
         'items' => 'array',
         'photos' => 'array',
+        'review_history' => 'array',
         'dispatched_at' => 'datetime',
         'delivered_at' => 'datetime',
         'completed_at' => 'datetime',
@@ -87,5 +90,10 @@ class StockExchange extends Model
     public function offeredClothingItem(): BelongsTo
     {
         return $this->belongsTo(ClothingItem::class, 'offered_clothing_item_id');
+    }
+
+    public function offers(): HasMany
+    {
+        return $this->hasMany(StockExchangeOffer::class, 'stock_exchange_id')->latest();
     }
 }

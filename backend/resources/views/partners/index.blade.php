@@ -4,6 +4,112 @@
 @section('breadcrumb', 'Management / Partner')
 @section('page_title', 'All Partners')
 
+@push('styles')
+<style>
+.profile-sub-toolbar .btn,
+.main-content .enterprise-table-card,
+.main-content .table-wrap-bordered,
+.main-content .table-action-btn,
+.main-content .btn,
+.main-content input,
+.main-content select,
+.pm-filter-panel,
+.pm-autocomplete-menu {
+    border-radius: 2px !important;
+}
+.pm-input {
+    width: 100%;
+    height: 38px;
+    padding: 6px 10px;
+    border: 1px solid #CBD5E1;
+    border-radius: 2px !important;
+    background: #FFFFFF;
+    font-size: 13px;
+    color: #0F172A;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.pm-input:focus {
+    outline: none;
+    border-color: #2563EB;
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+}
+.pm-collapse-panel {
+    overflow: hidden;
+    max-height: 0;
+    opacity: 0;
+    margin-bottom: 0;
+    transform: translateY(-6px);
+    pointer-events: none;
+    transition: max-height 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease, transform 0.28s ease, margin-bottom 0.28s ease;
+}
+.pm-collapse-panel.is-open {
+    overflow: visible !important;
+    opacity: 1;
+    margin-bottom: 14px;
+    transform: translateY(0);
+    pointer-events: auto;
+}
+.pm-autocomplete-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    background: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14);
+    z-index: 1200;
+    max-height: 260px;
+    overflow-y: auto;
+    display: none;
+}
+.pm-autocomplete-item {
+    padding: 8px 12px;
+    border-bottom: 1px solid #F1F5F9;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    font-size: 12.5px;
+}
+.pm-autocomplete-item:hover {
+    background: #F8FAFC;
+}
+.pm-autocomplete-item:last-child {
+    border-bottom: none;
+}
+.main-wrapper,
+.main-content,
+.page-content {
+    min-width: 0 !important;
+    max-width: 100% !important;
+}
+.main-content {
+    padding-top: 12px !important;
+}
+.main-content .table-wrap-bordered {
+    display: block;
+    width: 100%;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+}
+.main-content .enterprise-table {
+    min-width: 860px;
+}
+@keyframes partnerSkeletonShimmer {
+    0% { background-position: -400px 0; }
+    100% { background-position: 400px 0; }
+}
+.partner-skeleton-bar {
+    height: 12px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #F1F5F9 25%, #E2E8F0 50%, #F1F5F9 75%);
+    background-size: 800px 100%;
+    animation: partnerSkeletonShimmer 1.2s infinite linear;
+}
+</style>
+@endpush
+
 @section('sub_header')
     @php
         $hasFilters = request()->hasAny(['search', 'distributor_id', 'from_date', 'to_date']) &&
@@ -26,99 +132,88 @@
             <div class="profile-toolbar-right">
                 <button
                     type="button"
-                    class="btn btn-outline btn-sm filter-toggle-btn {{ $hasFilters ? 'is-active' : '' }}"
+                    class="btn btn-sm {{ $hasFilters ? 'btn-primary' : 'btn-outline' }}"
                     id="partnerFilterToggleBtn"
                     aria-expanded="{{ $hasFilters ? 'true' : 'false' }}"
-                    aria-controls="partnerFilterDrawer"
+                    aria-controls="partnerFilterPanel"
                     title="Toggle Filter Options"
-                    onclick="var d=document.getElementById('partnerFilterDrawer');var open=d.classList.toggle('is-open');this.classList.toggle('is-active',open);this.setAttribute('aria-expanded',open?'true':'false');"
+                    onclick="togglePartnerFilterPanel()"
+                    style="border-radius:2px;display:inline-flex;align-items:center;gap:6px;font-weight:700;"
                 >
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                         <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
                     </svg>
-                    <span>Filters</span>
-                    @if ($hasFilters)
-                        <span class="filter-badge-dot"></span>
-                    @endif
-                    <svg class="filter-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                        <polyline points="6 9 12 15 18 9"/>
-                    </svg>
+                    <span>Filter</span>
                 </button>
             </div>
-        </div>
-
-        <!-- Expandable Filter Drawer (matching Distributor Filter UI) -->
-        <div class="filter-drawer {{ $hasFilters ? 'is-open' : '' }}" id="partnerFilterDrawer">
-            <form method="GET" action="{{ route('partners.index') }}" class="filter-drawer-form">
-                <input type="hidden" name="tab" value="{{ $tab }}">
-                <div class="filter-fields-row" style="flex-wrap:wrap;gap:10px;">
-                    <div class="filter-input-wrap" style="min-width:220px;flex:1;">
-                        <svg class="filter-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <circle cx="11" cy="11" r="8"/>
-                            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-                        </svg>
-                        <input
-                            type="search"
-                            name="search"
-                            list="partnerNameSuggestions"
-                            class="form-control"
-                            placeholder="Search partner name, ID, owner..."
-                            value="{{ $search }}"
-                            autocomplete="off"
-                        >
-                        <datalist id="partnerNameSuggestions">
-                            @foreach ($partnerSuggestions as $ps)
-                                <option value="{{ $ps->shop_name }}">{{ $ps->partner_code ?? '' }} • {{ $ps->owner_name }}</option>
-                                @if ($ps->partner_code)
-                                    <option value="{{ $ps->partner_code }}">{{ $ps->shop_name }}</option>
-                                @endif
-                            @endforeach
-                        </datalist>
-                    </div>
-
-                    <select name="distributor_id" class="filter-select" style="min-width:170px;">
-                        <option value="">All Distributors</option>
-                        @foreach ($distributors as $dist)
-                            <option value="{{ $dist->id }}" {{ (string) $distributorId === (string) $dist->id ? 'selected' : '' }}>
-                                {{ $dist->name }} ({{ $dist->distributor_code }})
-                            </option>
-                        @endforeach
-                    </select>
-
-                    <div style="display:flex;align-items:center;gap:6px;">
-                        <span style="font-size:11.5px;font-weight:700;color:#64748B;">From:</span>
-                        <input type="date" name="from_date" value="{{ $fromDate }}" class="form-control" style="height:36px;padding:4px 10px;border:1px solid #CBD5E1;border-radius:8px;font-size:12.5px;">
-                    </div>
-
-                    <div style="display:flex;align-items:center;gap:6px;">
-                        <span style="font-size:11.5px;font-weight:700;color:#64748B;">To:</span>
-                        <input type="date" name="to_date" value="{{ $toDate }}" class="form-control" style="height:36px;padding:4px 10px;border:1px solid #CBD5E1;border-radius:8px;font-size:12.5px;">
-                    </div>
-
-                    <div style="display:flex;gap:8px;">
-                        <button type="submit" class="btn btn-primary btn-sm">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                                <polyline points="20 6 9 17 4 12"/>
-                            </svg>
-                            <span>Apply Filters</span>
-                        </button>
-                        @if ($hasFilters)
-                            <a href="{{ route('partners.index', ['tab' => $tab]) }}" class="btn btn-outline btn-sm">Reset</a>
-                        @endif
-                    </div>
-                </div>
-            </form>
         </div>
     </section>
 @endsection
 
 @section('content')
-<div class="page-content">
-    @if (session('success'))
-        <div style="background:#DCFCE7;border:1px solid #86EFAC;color:#166534;padding:12px 16px;border-radius:10px;margin-bottom:16px;font-weight:600;">
-            {{ session('success') }}
+<div class="page-content" style="padding-top:0;">
+    @php
+        $hasFilters = request()->hasAny(['search', 'distributor_id', 'from_date', 'to_date']) &&
+            ($search !== '' || $distributorId || $fromDate || $toDate);
+        $selectedDistObj = $distributorId ? $distributors->firstWhere('id', (int) $distributorId) : null;
+        $selectedDistLabel = $selectedDistObj ? ($selectedDistObj->name . ' (' . ($selectedDistObj->distributor_code ?? 'RD-AREA') . ')') : '';
+    @endphp
+
+    <!-- Master-Style Collapsible Filter Panel -->
+    <div id="partnerFilterPanel"
+         class="pm-collapse-panel pm-filter-panel {{ $hasFilters ? 'is-open' : '' }}"
+         style="{{ $hasFilters ? 'max-height:500px;' : '' }}">
+        <div style="background:#fff;border:1px solid #CBD5E1;border-top:3px solid #2563EB;border-radius:2px;padding:14px 16px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid #F1F5F9;">
+                <span style="font-size:13px;font-weight:800;color:#0F172A;">Filter Partners</span>
+                <button type="button" onclick="togglePartnerFilterPanel(false)" class="btn btn-outline btn-sm" style="border-radius:2px;padding:2px 8px;font-size:11.5px;">Close</button>
+            </div>
+            <form method="GET" action="{{ route('partners.index') }}" style="display:grid;grid-template-columns:minmax(220px, 2fr) minmax(180px, 1.3fr) repeat(2, minmax(135px, 1fr)) auto;gap:10px;align-items:center;">
+                <input type="hidden" name="tab" value="{{ $tab }}">
+                <div style="position:relative;">
+                    <input
+                        type="search"
+                        name="search"
+                        id="partnerSearchInput"
+                        class="pm-input"
+                        placeholder="Search partner name, RPF ID, owner, phone..."
+                        value="{{ $search }}"
+                        autocomplete="off"
+                    >
+                    <div id="partnerSearchSuggestions" class="pm-autocomplete-menu"></div>
+                </div>
+
+                <div style="position:relative;">
+                    <input type="hidden" name="distributor_id" id="partnerDistIdInput" value="{{ $distributorId }}">
+                    <input
+                        type="search"
+                        id="partnerDistSearchInput"
+                        autocomplete="off"
+                        class="pm-input"
+                        placeholder="All Distributors"
+                        aria-label="Filter by Distributor"
+                        value="{{ $selectedDistLabel }}"
+                    >
+                    <div id="partnerDistMenu" class="pm-autocomplete-menu"></div>
+                </div>
+
+                <input type="date" name="from_date" title="From Date" aria-label="From Date" value="{{ $fromDate }}" class="pm-input">
+                <input type="date" name="to_date" title="To Date" aria-label="To Date" value="{{ $toDate }}" class="pm-input">
+
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <button type="submit" class="btn btn-primary btn-sm" style="height:38px;padding:0 16px;border-radius:2px;display:inline-flex;align-items:center;gap:6px;font-weight:700;">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                            <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
+                        </svg>
+                        <span>Apply Filter</span>
+                    </button>
+                    @if ($hasFilters)
+                        <a href="{{ route('partners.index', ['tab' => $tab]) }}" class="btn btn-outline btn-sm" style="height:38px;padding:0 12px;border-radius:2px;display:inline-flex;align-items:center;">Reset</a>
+                    @endif
+                </div>
+            </form>
         </div>
-    @endif
+    </div>
 
     <!-- Bordered Table View -->
     <div class="enterprise-table-card">
@@ -126,119 +221,247 @@
             <table class="enterprise-table">
                 <thead>
                     <tr>
+                        <th style="width:46px;text-align:center;">#</th>
                         <th style="min-width:120px;">Partner ID</th>
                         <th style="min-width:210px;">Partner / Shop</th>
                         <th style="min-width:180px;">Distributor</th>
                         <th style="min-width:190px;">Contact &amp; Location</th>
-                        <th style="min-width:110px;">Type</th>
                         <th style="text-align:center;min-width:80px;">Status</th>
-                        <th style="text-align:right;min-width:210px;">Actions</th>
+                        <th style="text-align:right;min-width:170px;">Actions</th>
                     </tr>
                 </thead>
-                <tbody>
-                    @forelse ($partners as $partner)
-                        @php
-                            $isDisabled = in_array($partner->status, ['disabled', 'blocked'], true);
-                        @endphp
+                <tbody id="partnersTableBody">
+                    @include('partners._rows')
+                </tbody>
+                <tbody id="partnersSkeletonRows" style="display:none;">
+                    @for ($s = 0; $s < 3; $s++)
                         <tr>
+                            <td style="text-align:center;"><div class="partner-skeleton-bar" style="width:20px;margin:auto;"></div></td>
                             <td>
-                                <span style="font-weight:800;color:#1D4ED8;">{{ $partner->partner_code ?? $partner->agent_code }}</span>
-                                <div style="font-size:11px;color:#64748B;">Visit: {{ $partner->agent_code }}</div>
-                            </td>
-                            <td>
-                                <div style="font-weight:700;color:#0F172A;">{{ $partner->shop_name }}</div>
-                                <div style="font-size:12px;color:#475569;">Owner: {{ $partner->owner_name }}</div>
+                                <div class="partner-skeleton-bar" style="width:90px;margin-bottom:6px;"></div>
+                                <div class="partner-skeleton-bar" style="width:75px;height:10px;"></div>
                             </td>
                             <td>
-                                @if ($partner->distributor)
-                                    <div style="font-weight:700;color:#0F172A;">{{ $partner->distributor->name }}</div>
-                                    <div style="font-size:11px;color:#64748B;">{{ $partner->distributor->distributor_code }}</div>
-                                @else
-                                    <span style="color:#94A3B8;">—</span>
-                                @endif
+                                <div class="partner-skeleton-bar" style="width:150px;margin-bottom:6px;"></div>
+                                <div class="partner-skeleton-bar" style="width:110px;height:10px;"></div>
                             </td>
                             <td>
-                                <div style="font-size:12.5px;color:#0F172A;">📞 {{ $partner->phone }}</div>
-                                <div style="font-size:11.5px;color:#64748B;">{{ $partner->city }}{{ $partner->state ? ', ' . $partner->state : '' }}</div>
+                                <div class="partner-skeleton-bar" style="width:120px;margin-bottom:6px;"></div>
+                                <div class="partner-skeleton-bar" style="width:80px;height:10px;"></div>
                             </td>
                             <td>
-                                <span style="background:#EFF6FF;color:#1D4ED8;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;">
-                                    {{ $partner->partner_type ?? 'Partner' }}
-                                </span>
+                                <div class="partner-skeleton-bar" style="width:100px;margin-bottom:6px;"></div>
+                                <div class="partner-skeleton-bar" style="width:130px;height:10px;"></div>
                             </td>
-                            <td style="text-align:center;">
-                                @if ($isDisabled)
-                                    <span title="Disabled / Blocked" style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:999px;background:#FEE2E2;color:#DC2626;">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                                            <circle cx="12" cy="12" r="10"/>
-                                            <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
-                                        </svg>
-                                    </span>
-                                @else
-                                    <span title="Active" style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:999px;background:#DCFCE7;color:#16A34A;">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-                                            <polyline points="20 6 9 17 4 12"/>
-                                        </svg>
-                                    </span>
-                                @endif
-                            </td>
-                            <td style="text-align:right;">
-                                <div style="display:inline-flex;gap:6px;align-items:center;">
-                                    <a href="{{ route('partners.show', $partner) }}" class="table-action-btn" title="View Details" aria-label="View Details"
-                                       style="width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #BFDBFE;border-radius:8px;background:#EFF6FF;color:#1D4ED8;text-decoration:none;">
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-                                            <circle cx="12" cy="12" r="3"/>
-                                        </svg>
-                                    </a>
-                                    <a href="{{ route('partners.edit', $partner) }}" class="table-action-btn" title="Edit Partner" aria-label="Edit Partner"
-                                       style="width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #BBF7D0;border-radius:8px;background:#F0FDF4;color:#15803D;text-decoration:none;">
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-                                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-                                        </svg>
-                                    </a>
-                                    <form method="POST" action="{{ route('partners.toggle-block', $partner) }}" style="display:inline;">
-                                        @csrf
-                                        @method('PATCH')
-                                        <button type="submit"
-                                                title="{{ $isDisabled ? 'Activate Partner' : 'Block / Disable Partner' }}"
-                                                aria-label="{{ $isDisabled ? 'Activate Partner' : 'Block / Disable Partner' }}"
-                                                style="width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;border:1px solid {{ $isDisabled ? '#BBF7D0' : '#FECACA' }};border-radius:8px;background:{{ $isDisabled ? '#F0FDF4' : '#FEF2F2' }};color:{{ $isDisabled ? '#15803D' : '#DC2626' }};cursor:pointer;">
-                                            @if ($isDisabled)
-                                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                                    <polyline points="20 6 9 17 4 12"/>
-                                                </svg>
-                                            @else
-                                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                                    <circle cx="12" cy="12" r="10"/>
-                                                    <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
-                                                </svg>
-                                            @endif
-                                        </button>
-                                    </form>
-                                </div>
-                            </td>
+                            <td style="text-align:center;"><div class="partner-skeleton-bar" style="width:28px;height:28px;margin:auto;"></div></td>
+                            <td><div class="partner-skeleton-bar" style="width:110px;height:28px;margin-left:auto;"></div></td>
                         </tr>
-                    @empty
-                        <tr>
-                            <td colspan="7" style="text-align:center;padding:36px;color:#64748B;">
-                                No partners found in this filter.
-                            </td>
-                        </tr>
-                    @endforelse
+                    @endfor
                 </tbody>
             </table>
         </div>
 
         <div class="table-footer-bar" style="padding:12px 16px;">
             <div class="table-footer-status">
-                Showing <strong>{{ $partners->count() }}</strong> of <strong>{{ $partners->total() }}</strong> partners
+                Showing <strong id="partnersLoadedCount">{{ $partners->count() }}</strong> of <strong>{{ $partners->total() }}</strong> partners
             </div>
-            <div>
-                {{ $partners->links() }}
+            <div id="partnersAllLoadedMsg" style="font-size:12px;color:#64748B;{{ $partners->hasMorePages() ? 'display:none;' : 'display:block;' }}">
+                All partners loaded
             </div>
         </div>
+        <div id="partnersScrollSentinel" style="height:1px;width:100%;"></div>
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+function togglePartnerFilterPanel(forceState) {
+    const panel = document.getElementById('partnerFilterPanel');
+    const btn = document.getElementById('partnerFilterToggleBtn');
+    if (!panel) return;
+    const isOpen = panel.classList.contains('is-open');
+    const shouldOpen = typeof forceState === 'boolean' ? forceState : !isOpen;
+    if (shouldOpen) {
+        panel.classList.add('is-open');
+        panel.style.maxHeight = (panel.scrollHeight + 280) + 'px';
+    } else {
+        panel.style.maxHeight = panel.scrollHeight + 'px';
+        requestAnimationFrame(() => {
+            panel.classList.remove('is-open');
+            panel.style.maxHeight = '0px';
+        });
+    }
+    if (btn) {
+        btn.classList.toggle('btn-primary', shouldOpen);
+        btn.classList.toggle('btn-outline', !shouldOpen);
+        btn.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+    }
+}
+
+function escPartnerHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const pInput = document.getElementById('partnerSearchInput');
+    const pMenu = document.getElementById('partnerSearchSuggestions');
+    let pTimer = null;
+
+    if (pInput && pMenu) {
+        pInput.addEventListener('input', () => {
+            const q = pInput.value.trim();
+            clearTimeout(pTimer);
+            if (q.length < 1) {
+                pMenu.style.display = 'none';
+                pMenu.innerHTML = '';
+                return;
+            }
+            pTimer = setTimeout(async () => {
+                try {
+                    const res = await fetch('{{ route("partners.index") }}?autocomplete=1&q=' + encodeURIComponent(q), {
+                        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                    });
+                    const data = await res.json();
+                    const items = Array.isArray(data.items) ? data.items : [];
+                    if (items.length === 0) {
+                        pMenu.innerHTML = '<div style="padding:10px 12px;font-size:12px;color:#64748B;">No exact match — click Apply Filter for related search.</div>';
+                        pMenu.style.display = 'block';
+                        return;
+                    }
+                    pMenu.innerHTML = items.map((p) => {
+                        const sub = [p.partner_code, p.owner_name, p.phone, p.city].filter(Boolean).join(' • ');
+                        return '<div class="pm-autocomplete-item" data-pick="' + escPartnerHtml(p.partner_code || p.shop_name) + '">' +
+                            '<div><div style="font-weight:700;color:#0F172A;">' + escPartnerHtml(p.shop_name) + '</div>' +
+                            (sub ? '<div style="font-size:11px;color:#64748B;">' + escPartnerHtml(sub) + '</div>' : '') +
+                            '</div><span style="font-size:11px;font-weight:700;color:#2563EB;">Select</span></div>';
+                    }).join('');
+                    pMenu.style.display = 'block';
+                } catch (_) {}
+            }, 200);
+        });
+
+        pMenu.addEventListener('click', (e) => {
+            const item = e.target.closest('.pm-autocomplete-item');
+            if (!item) return;
+            pInput.value = item.getAttribute('data-pick') || '';
+            pMenu.style.display = 'none';
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('#partnerSearchInput') && !e.target.closest('#partnerSearchSuggestions')) {
+                pMenu.style.display = 'none';
+            }
+        });
+    }
+
+    const dInput = document.getElementById('partnerDistSearchInput');
+    const dIdInput = document.getElementById('partnerDistIdInput');
+    const dMenu = document.getElementById('partnerDistMenu');
+    let dTimer = null;
+
+    if (dInput && dMenu && dIdInput) {
+        dInput.addEventListener('input', () => {
+            const q = dInput.value.trim();
+            clearTimeout(dTimer);
+            if (q.length < 1) {
+                dIdInput.value = '';
+                dMenu.style.display = 'none';
+                dMenu.innerHTML = '';
+                return;
+            }
+            dTimer = setTimeout(async () => {
+                try {
+                    const res = await fetch('{{ route("partners.index") }}?distributor_autocomplete=1&q=' + encodeURIComponent(q), {
+                        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                    });
+                    const data = await res.json();
+                    const items = Array.isArray(data.items) ? data.items : [];
+                    dMenu.innerHTML = items.length === 0
+                        ? '<div style="padding:10px 12px;font-size:12px;color:#64748B;">No matching distributor found.</div>'
+                        : items.map((d) => {
+                            const label = d.name + ' (' + (d.distributor_code || 'RD-AREA') + ')';
+                            const sub = [d.distributor_code, d.city].filter(Boolean).join(' • ');
+                            return '<div class="pm-autocomplete-item" data-dist-id="' + d.id + '" data-dist-label="' + escPartnerHtml(label) + '">' +
+                                '<div><div style="font-weight:700;color:#0F172A;">' + escPartnerHtml(d.name) + '</div>' +
+                                (sub ? '<div style="font-size:11px;color:#64748B;">' + escPartnerHtml(sub) + '</div>' : '') +
+                                '</div><span style="font-size:11px;font-weight:700;color:#2563EB;">Select</span></div>';
+                        }).join('');
+                    dMenu.style.display = 'block';
+                } catch (_) {}
+            }, 200);
+        });
+
+        dMenu.addEventListener('click', (e) => {
+            const item = e.target.closest('.pm-autocomplete-item');
+            if (!item) return;
+            dIdInput.value = item.getAttribute('data-dist-id') || '';
+            dInput.value = item.getAttribute('data-dist-label') || '';
+            dMenu.style.display = 'none';
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('#partnerDistSearchInput') && !e.target.closest('#partnerDistMenu')) {
+                dMenu.style.display = 'none';
+            }
+        });
+    }
+
+    // Infinite Scroll with Skeleton Effect (20 per batch, works with & without filters)
+    let partnersPage = 1;
+    let partnersHasMore = {{ $partners->hasMorePages() ? 'true' : 'false' }};
+    let partnersLoading = false;
+    const partnersTbody = document.getElementById('partnersTableBody');
+    const partnersSkeleton = document.getElementById('partnersSkeletonRows');
+    const partnersSentinel = document.getElementById('partnersScrollSentinel');
+    const partnersLoadedCountEl = document.getElementById('partnersLoadedCount');
+    const partnersAllLoadedEl = document.getElementById('partnersAllLoadedMsg');
+
+    async function loadMorePartnersWithSkeleton() {
+        if (!partnersHasMore || partnersLoading || !partnersTbody) return;
+        partnersLoading = true;
+        if (partnersSkeleton) partnersSkeleton.style.display = 'table-row-group';
+
+        const nextPage = partnersPage + 1;
+        const url = new URL(window.location.href);
+        url.searchParams.set('page', String(nextPage));
+        url.searchParams.set('load_more', '1');
+
+        try {
+            const res = await fetch(url.toString(), {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            const data = await res.json();
+            if (data.html) {
+                partnersTbody.insertAdjacentHTML('beforeend', data.html);
+            }
+            partnersPage = nextPage;
+            partnersHasMore = !!data.has_more;
+            if (partnersLoadedCountEl) {
+                partnersLoadedCountEl.textContent = String(partnersTbody.querySelectorAll('tr').length);
+            }
+            if (!partnersHasMore && partnersAllLoadedEl) {
+                partnersAllLoadedEl.style.display = 'block';
+            }
+        } catch (_) {
+        } finally {
+            partnersLoading = false;
+            if (partnersSkeleton) partnersSkeleton.style.display = 'none';
+        }
+    }
+
+    if (partnersSentinel && 'IntersectionObserver' in window) {
+        const pObserver = new IntersectionObserver((entries) => {
+            if (entries[0].isIntersecting && partnersHasMore && !partnersLoading) {
+                loadMorePartnersWithSkeleton();
+            }
+        }, { rootMargin: '220px' });
+        pObserver.observe(partnersSentinel);
+    }
+});
+</script>
+@endpush

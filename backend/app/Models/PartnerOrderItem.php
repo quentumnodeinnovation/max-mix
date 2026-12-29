@@ -13,12 +13,14 @@ class PartnerOrderItem extends Model
         'quantity',
         'unit_price',
         'line_total',
+        'stock_breakdown',
     ];
 
     protected $casts = [
         'quantity' => 'integer',
         'unit_price' => 'float',
         'line_total' => 'float',
+        'stock_breakdown' => 'array',
     ];
 
     public function order(): BelongsTo

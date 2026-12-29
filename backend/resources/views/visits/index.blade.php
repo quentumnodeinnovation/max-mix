@@ -7,9 +7,143 @@
 @push('styles')
 <link rel="stylesheet" href="{{ asset('vendor/leaflet/leaflet.css') }}">
 <style>
+/* Sharp 2px border-radius across Distributor Visits UI */
+.profile-sub-toolbar .btn,
+.main-content .visits-table-card,
+.main-content .btn-action-icon,
+.main-content .status-select,
+.main-content .btn,
+.main-content input,
+.main-content select,
+.main-content .alert,
+.vm-filter-panel,
+.vm-autocomplete-menu,
+.action-modal-card,
+.map-modal-dialog,
+.map-modal-details-pane .btn {
+    border-radius: 2px !important;
+}
+.map-modal-details-pane {
+    border-left: 1px solid #E2E8F0 !important;
+}
+.map-modal-body {
+    grid-template-columns: 1fr !important;
+}
+.vm-input {
+    width: 100%;
+    height: 38px;
+    padding: 6px 10px;
+    border: 1px solid #CBD5E1;
+    border-radius: 2px !important;
+    background: #FFFFFF;
+    font-size: 13px;
+    color: #0F172A;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.vm-input:focus {
+    outline: none;
+    border-color: #2563EB;
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+}
+.vm-collapse-panel {
+    overflow: hidden;
+    max-height: 0;
+    opacity: 0;
+    margin-bottom: 0;
+    transform: translateY(-6px);
+    pointer-events: none;
+    transition: max-height 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease, transform 0.28s ease, margin-bottom 0.28s ease;
+}
+.vm-collapse-panel.is-open {
+    overflow: visible !important;
+    opacity: 1;
+    margin-bottom: 14px;
+    transform: translateY(0);
+    pointer-events: auto;
+}
+.vm-autocomplete-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    background: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14);
+    z-index: 1200;
+    max-height: 260px;
+    overflow-y: auto;
+    display: none;
+}
+.vm-autocomplete-item {
+    padding: 8px 12px;
+    border-bottom: 1px solid #F1F5F9;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    font-size: 12.5px;
+}
+.vm-autocomplete-item:hover {
+    background: #F8FAFC;
+}
+.vm-autocomplete-item:last-child {
+    border-bottom: none;
+}
+.main-wrapper,
+.main-content,
+.content-container {
+    min-width: 0 !important;
+    max-width: 100% !important;
+}
+.main-content {
+    padding-top: 12px !important;
+}
+.visits-table-card {
+    width: 100%;
+    max-width: 100%;
+}
+.visits-table-card .table-responsive {
+    display: block;
+    width: 100%;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+}
+.visits-table {
+    min-width: 920px;
+}
+@keyframes visitSkeletonShimmer {
+    0% { background-position: -400px 0; }
+    100% { background-position: 400px 0; }
+}
+.visit-skeleton-bar {
+    height: 12px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #F1F5F9 25%, #E2E8F0 50%, #F1F5F9 75%);
+    background-size: 800px 100%;
+    animation: visitSkeletonShimmer 1.2s infinite linear;
+}
+@media (max-width: 1024px) {
+    #visitFilterPanel form {
+        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)) !important;
+    }
+}
+@media (max-width: 900px) {
+    .map-modal-body {
+        grid-template-columns: 1fr !important;
+    }
+    .map-modal-canvas-pane {
+        min-height: 300px;
+    }
+    .map-modal-details-pane {
+        border-left: none !important;
+        border-top: 1px solid #E2E8F0 !important;
+    }
+}
+
 /* Table and Card Enhancements - Clean Bordered Enterprise Grid */
 .visits-table-card {
-    border-radius: 16px;
+    border-radius: 2px;
     border: 1px solid #CBD5E1;
     background: #FFFFFF;
     box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.04), 0 2px 4px -2px rgba(0, 0, 0, 0.04);
@@ -399,88 +533,102 @@
                     <span>🗺️ Live Geofence Map</span>
                 </button>
 
+                @php
+                    $hasVisitFilters = request()->hasAny(['search', 'distributor_id', 'geofence', 'from_date', 'to_date']);
+                @endphp
                 <!-- Filter Toggle Button -->
                 <button
                     type="button"
-                    class="btn btn-outline btn-sm filter-toggle-btn {{ request()->hasAny(['search', 'distributor_id', 'geofence']) ? 'is-active' : '' }}"
+                    class="btn btn-sm {{ $hasVisitFilters ? 'btn-primary' : 'btn-outline' }}"
                     id="filterToggleBtn"
-                    aria-expanded="{{ request()->hasAny(['search', 'distributor_id', 'geofence']) ? 'true' : 'false' }}"
-                    aria-controls="filterDrawer"
+                    aria-expanded="{{ $hasVisitFilters ? 'true' : 'false' }}"
+                    aria-controls="visitFilterPanel"
                     title="Toggle Filter Options"
-                    onclick="document.getElementById('filterDrawer').classList.toggle('is-open')"
+                    onclick="toggleVisitFilterPanel()"
+                    style="border-radius:2px;display:inline-flex;align-items:center;gap:6px;font-weight:700;"
                 >
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                         <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
                     </svg>
-                    <span>Filters</span>
-                    @if (request()->hasAny(['search', 'distributor_id', 'geofence']))
-                        <span class="filter-badge-dot"></span>
-                    @endif
+                    <span>Filter</span>
                 </button>
             </div>
-        </div>
-
-        <!-- Filter Drawer -->
-        <div class="filter-drawer {{ request()->hasAny(['search', 'distributor_id', 'geofence']) ? 'is-open' : '' }}" id="filterDrawer">
-            <form method="GET" action="{{ route('visits.index') }}" class="filter-drawer-form">
-                <input type="hidden" name="tab" value="{{ $tab }}">
-                <div class="filter-fields-row">
-                    <div class="filter-input-wrap">
-                        <svg class="filter-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <circle cx="11" cy="11" r="8"/>
-                            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-                        </svg>
-                        <input
-                            type="search"
-                            name="search"
-                            class="form-control"
-                            placeholder="Search shop, agent name, phone, distributor..."
-                            value="{{ request('search') }}"
-                        >
-                    </div>
-
-                    <select name="distributor_id" class="filter-select">
-                        <option value="">All Distributors</option>
-                        @foreach ($distributors as $dist)
-                            <option value="{{ $dist->id }}" {{ request('distributor_id') == $dist->id ? 'selected' : '' }}>
-                                {{ $dist->name }} ({{ $dist->distributor_code ?? 'RD-DIST' }})
-                            </option>
-                        @endforeach
-                    </select>
-
-                    <select name="geofence" class="filter-select">
-                        <option value="">All Locations</option>
-                        <option value="green" {{ request('geofence') === 'green' ? 'selected' : '' }}>🟢 Within Area (Green Mark)</option>
-                        <option value="yellow" {{ request('geofence') === 'yellow' ? 'selected' : '' }}>🟡 Outside Area (Yellow Mark)</option>
-                    </select>
-
-                    <div style="display:flex;gap:8px;">
-                        <button type="submit" class="btn btn-primary btn-sm">
-                            <span>Apply</span>
-                        </button>
-                        @if (request()->hasAny(['search', 'distributor_id', 'geofence']))
-                            <a href="{{ route('visits.index', ['tab' => $tab]) }}" class="btn btn-outline btn-sm">Reset</a>
-                        @endif
-                    </div>
-                </div>
-            </form>
         </div>
     </section>
 @endsection
 
 @section('content')
-<div class="content-container" style="padding-top:14px;">
-    @if (session('success'))
-        <div class="alert alert-success" style="margin-bottom:16px;background:#DCFCE7;border:1px solid #86EFAC;color:#166534;padding:12px 16px;border-radius:12px;font-weight:600;">
-            ✓ {{ session('success') }}
-        </div>
-    @endif
-    @if (session('error'))
-        <div class="alert alert-danger" style="margin-bottom:16px;background:#FEE2E2;border:1px solid #FCA5A5;color:#991B1B;padding:12px 16px;border-radius:12px;font-weight:600;">
-            ⚠️ {{ session('error') }}
-        </div>
-    @endif
+<div class="content-container" style="padding-top:0;">
+    @php
+        $hasVisitFilters = request()->hasAny(['search', 'distributor_id', 'geofence', 'from_date', 'to_date']);
+    @endphp
 
+    <!-- Master-Style Collapsible Filter Panel -->
+    <div id="visitFilterPanel"
+         class="vm-collapse-panel vm-filter-panel {{ $hasVisitFilters ? 'is-open' : '' }}"
+         style="{{ $hasVisitFilters ? 'max-height:500px;' : '' }}">
+        <div style="background:#fff;border:1px solid #CBD5E1;border-top:3px solid #2563EB;border-radius:2px;padding:14px 16px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid #F1F5F9;">
+                <span style="font-size:13px;font-weight:800;color:#0F172A;">Filter Distributor Visits</span>
+                <button type="button" onclick="toggleVisitFilterPanel(false)" class="btn btn-outline btn-sm" style="border-radius:2px;padding:2px 8px;font-size:11.5px;">Close</button>
+            </div>
+            <form method="GET" action="{{ route('visits.index') }}" style="display:grid;grid-template-columns:minmax(220px, 2fr) repeat(2, minmax(145px, 1fr)) repeat(2, minmax(135px, 1fr)) auto;gap:10px;align-items:center;">
+                <input type="hidden" name="tab" value="{{ $tab }}">
+                <div style="position:relative;">
+                    <input
+                        type="search"
+                        name="search"
+                        id="visitSearchInput"
+                        autocomplete="off"
+                        class="vm-input"
+                        placeholder="Search shop, agent, code, phone, city..."
+                        aria-label="Search Visits"
+                        value="{{ request('search') }}"
+                    >
+                    <div id="visitSearchSuggestions" class="vm-autocomplete-menu"></div>
+                </div>
+
+                @php
+                    $selectedDistObj = request('distributor_id') ? $distributors->firstWhere('id', (int) request('distributor_id')) : null;
+                    $selectedDistLabel = $selectedDistObj ? ($selectedDistObj->name . ' (' . ($selectedDistObj->distributor_code ?? 'RD-AREA') . ')') : '';
+                @endphp
+                <div style="position:relative;">
+                    <input type="hidden" name="distributor_id" id="visitDistIdInput" value="{{ request('distributor_id') }}">
+                    <input
+                        type="search"
+                        id="visitDistSearchInput"
+                        autocomplete="off"
+                        class="vm-input"
+                        placeholder="All Distributors"
+                        aria-label="Filter by Distributor"
+                        value="{{ $selectedDistLabel }}"
+                    >
+                    <div id="visitDistMenu" class="vm-autocomplete-menu"></div>
+                </div>
+
+                <select name="geofence" aria-label="Location" class="vm-input">
+                    <option value="">All Locations</option>
+                    <option value="green" {{ request('geofence') === 'green' ? 'selected' : '' }}>Within Area (Green)</option>
+                    <option value="yellow" {{ request('geofence') === 'yellow' ? 'selected' : '' }}>Outside Area (Yellow)</option>
+                </select>
+
+                <input type="date" name="from_date" title="From Date" aria-label="From Date" value="{{ request('from_date') }}" class="vm-input">
+                <input type="date" name="to_date" title="To Date" aria-label="To Date" value="{{ request('to_date') }}" class="vm-input">
+
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <button type="submit" class="btn btn-primary btn-sm" style="height:38px;padding:0 16px;border-radius:2px;display:inline-flex;align-items:center;gap:6px;font-weight:700;">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                            <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
+                        </svg>
+                        <span>Apply Filter</span>
+                    </button>
+                    @if ($hasVisitFilters)
+                        <a href="{{ route('visits.index', ['tab' => $tab]) }}" class="btn btn-outline btn-sm" style="height:38px;padding:0 12px;border-radius:2px;display:inline-flex;align-items:center;">Reset</a>
+                    @endif
+                </div>
+            </form>
+        </div>
+    </div>
     <!-- Clean Bordered Visits Table Card -->
     <div class="visits-table-card">
         <div class="table-responsive">
@@ -491,298 +639,44 @@
                         <th>Shop / Retail Outlet</th>
                         <th>Agent Details</th>
                         <th>Distributor</th>
-                        <th>Location &amp; Geofence</th>
                         <th>Photos</th>
                         <th style="min-width:130px;">Status</th>
                         <th style="text-align:center;min-width:170px;">Actions</th>
                     </tr>
                 </thead>
-                <tbody>
-                    @forelse ($visits as $visit)
-                        @php
-                            $isGreen = $visit->is_within_geofence && $visit->verification_status !== 'conflict';
-                            $distKm = $visit->distance_from_distributor_km !== null ? (float) $visit->distance_from_distributor_km : $visit->calculated_distance_km;
-                            $rowNum = ($visits->currentPage() - 1) * $visits->perPage() + $loop->iteration;
-                        @endphp
+                <tbody id="visitsTableBody">
+                    @include('visits._rows')
+                </tbody>
+                <tbody id="visitsSkeletonRows" style="display:none;">
+                    @for ($s = 0; $s < 3; $s++)
                         <tr>
-                            <!-- Row Number / S.No -->
-                            <td style="text-align:center;font-weight:800;color:#64748B;font-size:12px;background:#F8FAFC;">
-                                {{ $rowNum }}
-                            </td>
-
-                            <!-- Shop Details -->
+                            <td style="text-align:center;"><div class="visit-skeleton-bar" style="width:20px;margin:auto;"></div></td>
                             <td>
-                                <div style="display:flex;align-items:center;gap:10px;">
-                                    <div style="width:38px;height:38px;border-radius:10px;background:#EFF6FF;border:1px solid #DBEAFE;display:flex;align-items:center;justify-content:center;color:#1D4ED8;font-weight:800;font-size:15px;flex-shrink:0;">
-                                        🏪
-                                    </div>
-                                    <div>
-                                        <div style="font-weight:800;color:#0F172A;font-size:14px;">{{ $visit->shop_name }}</div>
-                                        <div style="font-size:12px;color:#64748B;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                                            {{ $visit->address }}{{ $visit->city ? ', ' . $visit->city : '' }}
-                                        </div>
-                                        <div style="font-size:11px;color:#94A3B8;margin-top:2px;">
-                                            Code: <span style="font-family:monospace;font-weight:700;color:#334155;">{{ $visit->agent_code }}</span>
-                                        </div>
-                                    </div>
-                                </div>
+                                <div class="visit-skeleton-bar" style="width:150px;margin-bottom:6px;"></div>
+                                <div class="visit-skeleton-bar" style="width:190px;height:10px;"></div>
                             </td>
-
-                            <!-- Agent Personal Details -->
                             <td>
-                                <div style="font-weight:700;color:#0F172A;font-size:13px;">{{ $visit->owner_name }}</div>
-                                <div style="font-size:12px;color:#475569;display:flex;align-items:center;gap:4px;margin-top:2px;">
-                                    <span>📞 {{ $visit->phone }}</span>
-                                </div>
-                                @if ($visit->email)
-                                    <div style="font-size:11px;color:#64748B;margin-top:1px;">
-                                        ✉️ {{ $visit->email }}
-                                    </div>
-                                @endif
+                                <div class="visit-skeleton-bar" style="width:110px;margin-bottom:6px;"></div>
+                                <div class="visit-skeleton-bar" style="width:90px;height:10px;"></div>
                             </td>
-
-                            <!-- Distributor -->
                             <td>
-                                @if ($visit->distributor)
-                                    <div style="font-weight:700;color:#0F172A;font-size:13px;">{{ $visit->distributor->name }}</div>
-                                    <div style="font-size:11px;font-weight:800;color:#1D4ED8;background:#DBEAFE;border:1px solid #BFDBFE;display:inline-block;padding:1px 6px;border-radius:4px;margin-top:2px;">
-                                        {{ $visit->distributor->distributor_code ?? 'RD-DIST' }}
-                                    </div>
-                                @else
-                                    <span style="color:#94A3B8;">-</span>
-                                @endif
-                                <div style="font-size:11px;color:#94A3B8;margin-top:3px;">
-                                    {{ $visit->created_at->format('d M Y, h:i A') }}
-                                </div>
+                                <div class="visit-skeleton-bar" style="width:120px;margin-bottom:6px;"></div>
+                                <div class="visit-skeleton-bar" style="width:80px;height:10px;"></div>
                             </td>
-
-                            <!-- Location & Geofence Indicator -->
-                            <td>
-                                <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
-                                    @if ($isGreen)
-                                        <span style="display:inline-flex;align-items:center;gap:4px;background:#DCFCE7;color:#166534;font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:999px;border:1px solid #86EFAC;">
-                                            <span style="width:7px;height:7px;border-radius:50%;background:#16A34A;"></span>
-                                            Green Mark (Inside Area)
-                                        </span>
-                                    @else
-                                        <span style="display:inline-flex;align-items:center;gap:4px;background:#FEF3C7;color:#92400E;font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:999px;border:1px solid #FCD34D;">
-                                            <span style="width:7px;height:7px;border-radius:50%;background:#F59E0B;"></span>
-                                            Yellow Mark (Out of Area)
-                                        </span>
-                                    @endif
-                                </div>
-                                <div style="font-size:11px;color:#64748B;">
-                                    GPS: {{ number_format($visit->latitude, 4) }}, {{ number_format($visit->longitude, 4) }}
-                                </div>
-                                <div style="font-size:10.5px;color:#64748B;">
-                                    Dist: <strong>{{ number_format($distKm, 1) }} km</strong>
-                                    @if ($visit->distributor && $visit->distributor->radius_km)
-                                        (Allowed: {{ $visit->distributor->radius_km }}km)
-                                    @endif
-                                </div>
-                                @if ($visit->nearestConflictAgent)
-                                    <div style="font-size:10.5px;color:#D97706;margin-top:2px;">
-                                        ⚠️ Near: {{ $visit->nearestConflictAgent->shop_name }} ({{ round($visit->nearest_conflict_distance_m) }}m)
-                                    </div>
-                                @endif
-                            </td>
-
-                            <!-- Photos: Shop & Selfie -->
-                            <td>
-                                <div style="display:flex;gap:8px;align-items:center;">
-                                    @if ($visit->shop_photo_url)
-                                        <div style="text-align:center;">
-                                            <img
-                                                src="{{ $visit->shop_photo_url }}"
-                                                alt="Shop Photo"
-                                                onclick="openImageModal('{{ $visit->shop_photo_url }}', 'Shop Photo - {{ addslashes($visit->shop_name) }}')"
-                                                style="width:42px;height:42px;object-fit:cover;border-radius:8px;border:1.5px solid #CBD5E1;cursor:pointer;"
-                                                title="Click to zoom shop photo"
-                                            />
-                                            <div style="font-size:10px;color:#64748B;margin-top:1px;font-weight:600;">Shop</div>
-                                        </div>
-                                    @else
-                                        <div style="width:42px;height:42px;border-radius:8px;background:#F1F5F9;border:1px dashed #CBD5E1;display:flex;align-items:center;justify-content:center;color:#94A3B8;font-size:10px;text-align:center;">
-                                            No Pic
-                                        </div>
-                                    @endif
-
-                                    @if ($visit->selfie_photo_url)
-                                        <div style="text-align:center;">
-                                            <img
-                                                src="{{ $visit->selfie_photo_url }}"
-                                                alt="Selfie Photo"
-                                                onclick="openImageModal('{{ $visit->selfie_photo_url }}', 'Selfie Photo - {{ addslashes($visit->owner_name) }}')"
-                                                style="width:42px;height:42px;object-fit:cover;border-radius:8px;border:1.5px solid #CBD5E1;cursor:pointer;"
-                                                title="Click to zoom selfie photo"
-                                            />
-                                            <div style="font-size:10px;color:#64748B;margin-top:1px;font-weight:600;">Selfie</div>
-                                        </div>
-                                    @else
-                                        <div style="width:42px;height:42px;border-radius:8px;background:#F1F5F9;border:1px dashed #CBD5E1;display:flex;align-items:center;justify-content:center;color:#94A3B8;font-size:10px;text-align:center;">
-                                            No Selfie
-                                        </div>
-                                    @endif
-                                </div>
-                            </td>
-
-                            <!-- Real-time Status Dropdown & Truncated Remark -->
-                            <td>
-                                <div class="status-select-wrap">
-                                    <select
-                                        class="status-select status-select-{{ $visit->status }}"
-                                        id="statusSelect-{{ $visit->id }}"
-                                        data-visit-id="{{ $visit->id }}"
-                                        data-shop-name="{{ addslashes($visit->shop_name) }}"
-                                        data-current-status="{{ $visit->status }}"
-                                        onchange="handleStatusDropdownChange(this)"
-                                        title="Click to change status in real time"
-                                    >
-                                        <option value="pending" {{ $visit->status === 'pending' ? 'selected' : '' }}>⏳ Pending</option>
-                                        <option value="approved" {{ $visit->status === 'approved' ? 'selected' : '' }}>✓ Approved</option>
-                                        <option value="rejected" {{ $visit->status === 'rejected' ? 'selected' : '' }}>✗ Rejected</option>
-                                        <option value="cancelled" {{ $visit->status === 'cancelled' ? 'selected' : '' }}>🚫 Cancelled</option>
-                                    </select>
-                                </div>
-
-                                @if ($visit->admin_remark)
-                                    @php
-                                        $fullRemark = $visit->admin_remark;
-                                        $isTruncated = mb_strlen($fullRemark) > 20;
-                                        $truncatedText = $isTruncated ? mb_substr($fullRemark, 0, 20) . '...' : $fullRemark;
-                                    @endphp
-                                    <div
-                                        class="truncated-remark-badge"
-                                        id="remarkWrap-{{ $visit->id }}"
-                                        onclick="openFullRemarkModal('{{ $visit->id }}', '{{ addslashes($visit->shop_name) }}', '{{ addslashes($fullRemark) }}', '{{ $visit->status }}')"
-                                        title="{{ $isTruncated ? 'Click to view full remark' : 'Admin Remark' }}"
-                                    >
-                                        <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;">
-                                            <strong>Remark:</strong> {{ $truncatedText }}
-                                        </div>
-                                        @if ($isTruncated)
-                                            <span style="color:#D97706;font-weight:800;font-size:10.5px;flex-shrink:0;">[more]</span>
-                                        @endif
-                                    </div>
-                                @else
-                                    <div id="remarkWrap-{{ $visit->id }}" style="display:none;"></div>
-                                @endif
-                            </td>
-
-                            <!-- Action Icon Buttons with Borders & Tooltips -->
-                            <td style="text-align:center;">
-                                <div class="action-btn-group">
-                                    <!-- 🗺️ Geofence Live Map Icon Button -->
-                                    <button
-                                        type="button"
-                                        class="btn-action-icon btn-action-map"
-                                        onclick="openVisitMapModal({{ $visit->id }})"
-                                        title="View Geofence Territory Live Map & Blinking Marker"
-                                        aria-label="View Map"
-                                    >
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                            <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/>
-                                            <line x1="8" y1="2" x2="8" y2="18"/>
-                                            <line x1="16" y1="6" x2="16" y2="22"/>
-                                        </svg>
-                                    </button>
-
-                                    <!-- 👁️ View Details Modal Icon Button -->
-                                    <button
-                                        type="button"
-                                        class="btn-action-icon btn-action-view"
-                                        onclick="openVisitMapModal({{ $visit->id }})"
-                                        title="View Complete Visit & Shop Details"
-                                        aria-label="View Details"
-                                    >
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-                                            <circle cx="12" cy="12" r="3"/>
-                                        </svg>
-                                    </button>
-
-                                    <!-- ✏️ Edit Details Icon Button -->
-                                    <a
-                                        href="{{ route('visits.edit', $visit) }}"
-                                        class="btn-action-icon btn-action-edit"
-                                        title="Edit Shop & Agent Details"
-                                        aria-label="Edit Details"
-                                    >
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-                                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-                                        </svg>
-                                    </a>
-
-                                    <!-- Quick Status Action Icons -->
-                                    @if ($visit->status !== 'approved')
-                                        <form method="POST" action="{{ route('visits.status', $visit) }}" style="display:inline;" onsubmit="return handleQuickApprove(event, {{ $visit->id }})">
-                                            @csrf
-                                            @method('PATCH')
-                                            <input type="hidden" name="status" value="approved">
-                                            <button
-                                                type="submit"
-                                                class="btn-action-icon btn-action-approve"
-                                                title="Quick Approve Visit"
-                                                aria-label="Approve Visit"
-                                            >
-                                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-                                                    <polyline points="20 6 9 17 4 12"/>
-                                                </svg>
-                                            </button>
-                                        </form>
-                                    @endif
-
-                                    <!-- Reject triggers Modal with Mandatory Remark -->
-                                    <button
-                                        type="button"
-                                        class="btn-action-icon btn-action-reject"
-                                        onclick="openStatusModal('{{ $visit->id }}', '{{ addslashes($visit->shop_name) }}', 'rejected')"
-                                        title="Reject with Mandatory Remark"
-                                        aria-label="Reject Visit"
-                                    >
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                                            <line x1="18" y1="6" x2="6" y2="18"/>
-                                            <line x1="6" y1="6" x2="18" y2="18"/>
-                                        </svg>
-                                    </button>
-
-                                    <!-- Cancel triggers Modal with Mandatory Remark -->
-                                    <button
-                                        type="button"
-                                        class="btn-action-icon btn-action-cancel"
-                                        onclick="openStatusModal('{{ $visit->id }}', '{{ addslashes($visit->shop_name) }}', 'cancelled')"
-                                        title="Cancel with Mandatory Remark"
-                                        aria-label="Cancel Visit"
-                                    >
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                            <circle cx="12" cy="12" r="10"/>
-                                            <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
-                                        </svg>
-                                    </button>
-                                </div>
-                            </td>
+                            <td><div class="visit-skeleton-bar" style="width:90px;height:36px;"></div></td>
+                            <td><div class="visit-skeleton-bar" style="width:95px;height:24px;"></div></td>
+                            <td><div class="visit-skeleton-bar" style="width:100px;height:28px;margin:auto;"></div></td>
                         </tr>
-                    @empty
-                        <tr>
-                            <td colspan="8" style="text-align:center;padding:48px 20px;color:#64748B;">
-                                <div style="font-size:36px;margin-bottom:8px;">📍</div>
-                                <div style="font-size:16px;font-weight:700;color:#0F172A;">No market visits found</div>
-                                <p style="font-size:13px;margin-top:4px;">
-                                    No visits matching the selected tab "{{ ucfirst($tab) }}" or filters.
-                                </p>
-                            </td>
-                        </tr>
-                    @endforelse
+                    @endfor
                 </tbody>
             </table>
         </div>
 
-        @if ($visits->hasPages())
-            <div style="padding:14px 18px;border-top:1px solid #E2E8F0;display:flex;justify-content:flex-end;">
-                {{ $visits->links() }}
-            </div>
-        @endif
+        <div style="padding:12px 18px;border-top:1px solid #E2E8F0;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#64748B;background:#F8FAFC;">
+            <div>Showing <strong id="visitsLoadedCount">{{ $visits->count() }}</strong> of <strong>{{ $visits->total() }}</strong> visits</div>
+            <div id="visitsAllLoadedMsg" style="{{ $visits->hasMorePages() ? 'display:none;' : 'display:block;' }}">All visits loaded</div>
+        </div>
+        <div id="visitsScrollSentinel" style="height:1px;width:100%;"></div>
     </div>
 </div>
 
@@ -791,178 +685,34 @@
 <!-- ========================================================= -->
 <div id="geofenceMapModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.65);z-index:9999;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(3px);">
     <div class="map-modal-dialog">
-        <!-- Modal Header -->
-        <div style="padding:14px 20px;background:#0F172A;color:#FFFFFF;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #1E293B;">
-            <div style="display:flex;align-items:center;gap:12px;">
-                <div style="width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;font-size:18px;">
-                    🗺️
+        <!-- Modal Header (Clean Map Only) -->
+        <div style="padding:12px 18px;background:#0F172A;color:#FFFFFF;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #1E293B;">
+            <div>
+                <div style="font-weight:800;font-size:15px;color:#FFFFFF;display:flex;align-items:center;gap:8px;">
+                    <span id="modalMapHeaderTitle">Territory Map</span>
                 </div>
-                <div>
-                    <div style="font-weight:900;font-size:16px;color:#FFFFFF;display:flex;align-items:center;gap:8px;">
-                        <span id="modalMapHeaderTitle">Territory Geofence Live Map</span>
-                        <span id="modalGeofenceHeaderBadge" style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;background:#DCFCE7;color:#166534;">
-                            🟢 Inside Area
-                        </span>
-                    </div>
-                    <div style="font-size:12px;color:#94A3B8;margin-top:1px;" id="modalMapHeaderSubtitle">
-                        Distributor Assigned Territory Boundary &amp; GPS Blinking Marker
-                    </div>
+                <div style="font-size:11.5px;color:#94A3B8;margin-top:1px;" id="modalMapHeaderSubtitle">
+                    Distributor Drawn Area &amp; Visit Marker
                 </div>
             </div>
 
             <!-- Visit Selector & Close Button -->
-            <div style="display:flex;align-items:center;gap:12px;">
-                <div style="display:flex;align-items:center;gap:6px;">
-                    <label for="mapVisitSelector" style="font-size:12px;color:#94A3B8;font-weight:700;">Select Visit:</label>
-                    <select id="mapVisitSelector" onchange="onMapVisitSelected(this.value)" style="background:#1E293B;color:#FFFFFF;border:1px solid #334155;border-radius:8px;padding:6px 10px;font-size:12.5px;font-weight:700;outline:none;">
-                        <!-- Populated dynamically via JS -->
-                    </select>
-                </div>
+            <div style="display:flex;align-items:center;gap:10px;">
+                <select id="mapVisitSelector" aria-label="Select Visit" onchange="onMapVisitSelected(this.value)" style="background:#1E293B;color:#FFFFFF;border:1px solid #334155;border-radius:2px;padding:6px 10px;font-size:12px;font-weight:700;outline:none;">
+                    <!-- Populated dynamically via JS -->
+                </select>
 
-                <button type="button" onclick="closeGeofenceMapModal()" style="background:rgba(255,255,255,0.1);border:none;width:32px;height:32px;border-radius:50%;color:#FFFFFF;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1;" title="Close Map">
+                <button type="button" onclick="closeGeofenceMapModal()" style="background:rgba(255,255,255,0.1);border:none;width:30px;height:30px;border-radius:2px;color:#FFFFFF;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1;" title="Close Map">
                     &times;
                 </button>
             </div>
         </div>
 
-        <!-- Modal Split Body -->
+        <!-- Modal Body (Full-Width Google Map Only) -->
         <div class="map-modal-body">
-            <!-- Left: Interactive Leaflet Map Canvas -->
+            <!-- Interactive Google Map Canvas -->
             <div class="map-modal-canvas-pane">
                 <div id="geofenceMapCanvas" style="width:100%;height:100%;"></div>
-
-                <!-- Floating Legend -->
-                <div style="position:absolute;bottom:14px;left:14px;background:rgba(255,255,255,0.95);backdrop-filter:blur(4px);border:1px solid #CBD5E1;border-radius:12px;padding:10px 14px;font-size:11.5px;font-weight:700;box-shadow:0 4px 6px rgba(0,0,0,0.1);z-index:999;color:#0F172A;line-height:1.6;">
-                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px;">
-                        <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#3B82F6;border:1.5px dashed #1D4ED8;"></span>
-                        <span>Distributor Territory Geofence Boundary</span>
-                    </div>
-                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px;">
-                        <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#16A34A;box-shadow:0 0 0 3px rgba(22,163,74,0.4);"></span>
-                        <span>🟢 Green Blinking Dot: Inside Territory (Verified)</span>
-                    </div>
-                    <div style="display:flex;align-items:center;gap:8px;">
-                        <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#EAB308;box-shadow:0 0 0 3px rgba(234,179,8,0.5);"></span>
-                        <span>🟡 Yellow Blinking Dot: Outside Territory (Conflict/Out)</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Right: Proper Visit Details Pane -->
-            <div class="map-modal-details-pane">
-                <!-- Pane Header -->
-                <div style="padding:16px 18px;border-bottom:1px solid #E2E8F0;background:#F8FAFC;">
-                    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
-                        <div>
-                            <div id="paneShopName" style="font-weight:900;font-size:17px;color:#0F172A;line-height:1.2;">Shop Name</div>
-                            <div id="paneAgentCode" style="font-size:12px;color:#64748B;font-family:monospace;font-weight:700;margin-top:3px;">Code: AGT-001</div>
-                        </div>
-                        <span id="paneStatusBadge" style="display:inline-block;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;background:#FEF3C7;color:#B45309;">
-                            ⏳ Pending
-                        </span>
-                    </div>
-                </div>
-
-                <!-- Pane Scrollable Details -->
-                <div style="padding:18px;overflow-y:auto;flex:1;" id="paneDetailsScrollable">
-                    <!-- Geofence Territory Status Card -->
-                    <div id="paneGeofenceCard" style="padding:12px 14px;border-radius:12px;background:#DCFCE7;border:1px solid #86EFAC;margin-bottom:14px;">
-                        <div id="paneGeofenceTitle" style="font-weight:800;font-size:12.5px;color:#166534;display:flex;align-items:center;gap:6px;">
-                            🟢 Inside Territory Geofence
-                        </div>
-                        <div id="paneGeofenceDesc" style="font-size:12px;color:#14532D;margin-top:4px;line-height:1.4;">
-                            Shop location is within the assigned distributor radius.
-                        </div>
-                    </div>
-
-                    <!-- Admin Remark Alert (If Rejected/Cancelled) -->
-                    <div id="paneRemarkAlert" style="display:none;padding:12px 14px;border-radius:12px;background:#FEF2F2;border:1px solid #FCA5A5;margin-bottom:14px;">
-                        <div style="font-weight:800;font-size:12.5px;color:#991B1B;display:flex;align-items:center;gap:6px;">
-                            ⚠️ Admin Remark / Reason
-                        </div>
-                        <div id="paneRemarkText" style="font-size:12px;color:#7F1D1D;margin-top:4px;font-weight:600;line-height:1.4;">
-                            -
-                        </div>
-                    </div>
-
-                    <!-- 1. Shop & Agent Details Section -->
-                    <div style="font-size:12px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;">
-                        👤 Agent &amp; Shop Details
-                    </div>
-                    <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:12.5px;">
-                        <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
-                            <span style="color:#64748B;">Owner / Agent:</span>
-                            <strong id="paneOwnerName" style="color:#0F172A;">-</strong>
-                        </div>
-                        <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
-                            <span style="color:#64748B;">Phone:</span>
-                            <span id="panePhone" style="font-weight:700;color:#0F172A;">-</span>
-                        </div>
-                        <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
-                            <span style="color:#64748B;">Email:</span>
-                            <span id="paneEmail" style="color:#334155;">-</span>
-                        </div>
-                        <div style="border-top:1px solid #E2E8F0;padding-top:6px;margin-top:6px;">
-                            <div style="color:#64748B;font-size:11.5px;margin-bottom:2px;">Address:</div>
-                            <div id="paneAddress" style="color:#0F172A;font-weight:600;font-size:12px;line-height:1.35;">-</div>
-                        </div>
-                    </div>
-
-                    <!-- 2. Territory & GPS Section -->
-                    <div style="font-size:12px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;">
-                        📍 Territory &amp; GPS Metrics
-                    </div>
-                    <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:12.5px;">
-                        <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
-                            <span style="color:#64748B;">Distributor:</span>
-                            <strong id="paneDistributorName" style="color:#0F172A;">-</strong>
-                        </div>
-                        <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
-                            <span style="color:#64748B;">Territory:</span>
-                            <span id="paneTerritoryName" style="font-weight:700;color:#0F172A;">-</span>
-                        </div>
-                        <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
-                            <span style="color:#64748B;">Distance from Base:</span>
-                            <strong id="paneDistanceKm" style="color:#1D4ED8;">-</strong>
-                        </div>
-                        <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
-                            <span style="color:#64748B;">Allowed Radius:</span>
-                            <span id="paneAllowedRadius" style="font-weight:600;color:#334155;">-</span>
-                        </div>
-                        <div style="display:flex;justify-content:space-between;">
-                            <span style="color:#64748B;">GPS Lat/Long:</span>
-                            <span id="paneCoordinates" style="font-family:monospace;font-weight:700;color:#334155;font-size:11.5px;">-</span>
-                        </div>
-                    </div>
-
-                    <!-- 3. Photos Section -->
-                    <div style="font-size:12px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;">
-                        📸 Captured Photos
-                    </div>
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
-                        <div id="paneShopPhotoWrap" style="text-align:center;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:8px;">
-                            <img id="paneShopPhotoImg" src="" alt="Shop Photo" onclick="previewPanePhoto(this.src, 'Shop Photo')" style="width:100%;height:80px;object-fit:cover;border-radius:6px;cursor:pointer;display:none;" />
-                            <div id="paneShopPhotoPlaceholder" style="height:80px;display:flex;align-items:center;justify-content:center;color:#94A3B8;font-size:11px;">No Shop Photo</div>
-                            <div style="font-size:11px;font-weight:700;color:#475569;margin-top:4px;">Shop Front</div>
-                        </div>
-
-                        <div id="paneSelfiePhotoWrap" style="text-align:center;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:8px;">
-                            <img id="paneSelfiePhotoImg" src="" alt="Selfie Photo" onclick="previewPanePhoto(this.src, 'Selfie Photo')" style="width:100%;height:80px;object-fit:cover;border-radius:6px;cursor:pointer;display:none;" />
-                            <div id="paneSelfiePhotoPlaceholder" style="height:80px;display:flex;align-items:center;justify-content:center;color:#94A3B8;font-size:11px;">No Selfie Photo</div>
-                            <div style="font-size:11px;font-weight:700;color:#475569;margin-top:4px;">Distributor Selfie</div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Pane Footer Quick Actions -->
-                <div style="padding:14px 18px;border-top:1px solid #E2E8F0;background:#F8FAFC;display:flex;gap:8px;align-items:center;justify-content:space-between;">
-                    <div style="display:flex;gap:6px;" id="paneActionButtonsContainer">
-                        <!-- Populated dynamically via JS -->
-                    </div>
-                    <a id="paneEditLink" href="#" class="btn btn-outline btn-sm" style="font-size:12px;font-weight:700;padding:6px 12px;">
-                        ✏️ Edit Visit
-                    </a>
-                </div>
             </div>
         </div>
     </div>
@@ -1102,9 +852,9 @@ function initMapIfNeeded() {
             scrollWheelZoom: true,
         }).setView([26.9124, 75.7873], 10);
 
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '&copy; OpenStreetMap contributors',
-            maxZoom: 19,
+        L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+            attribution: '&copy; Google Maps',
+            maxZoom: 20,
         }).addTo(mapInstance);
     }
 }
@@ -1199,93 +949,45 @@ function renderDistributorTerritory(dist) {
                 polygonPoints.push([pLat, pLng]);
             }
         });
-
-        if (polygonPoints.length >= 3) {
-            polygonPoints.forEach(function(pt) {
-                var exists = uniquePoints.some(function(uPt) {
-                    return Math.abs(uPt[0] - pt[0]) < 0.005 && Math.abs(uPt[1] - pt[1]) < 0.005;
-                });
-                if (!exists) {
-                    uniquePoints.push(pt);
-                }
-            });
-        }
     }
 
-    if (uniquePoints.length >= 3) {
-        // Draw 5-Point Custom Red Polygon
+    if (polygonPoints.length >= 3) {
+        // Draw Clean Red Polygon Territory
         distributorPolygon = L.polygon(polygonPoints, {
             color: '#DC2626',
-            weight: 2.5,
+            weight: 2.2,
             fillColor: '#EF4444',
-            fillOpacity: 0.18,
-            dashArray: '5, 5'
+            fillOpacity: 0.14
         }).addTo(mapInstance);
 
-        var mainPinHtml = '<div class="distributor-base-pin" style="background:#0F172A;border:2px solid #FFFFFF;color:#FFF;padding:3px 9px;font-weight:900;border-radius:999px;box-shadow:0 3px 8px rgba(0,0,0,0.35);">📍 Main Pin</div>';
-        var mainIcon = L.divIcon({
-            className: 'dist-base-custom-icon',
-            html: mainPinHtml,
-            iconAnchor: [45, 12]
-        });
-        distributorBaseMarker = L.marker([distLat, distLng], { icon: mainIcon }).addTo(mapInstance);
-        distributorBaseMarker.bindPopup('<strong>' + (dist ? dist.name : 'Distributor') + ' Main Hub Pin</strong><br>' + (dist ? dist.territory_name : '') + '<br>Custom ' + uniquePoints.length + '-Point Polygon Territory');
-
-        var centerLatLng = L.latLng(distLat, distLng);
-        uniquePoints.forEach(function(pt, idx) {
-            var ptLatLng = L.latLng(pt[0], pt[1]);
-            var distKm = (centerLatLng.distanceTo(ptLatLng) / 1000).toFixed(1);
-
-            var line = L.polyline([[distLat, distLng], pt], {
-                color: '#EF4444',
-                dashArray: '6, 6',
-                weight: 2.2,
-                opacity: 0.90
-            }).addTo(mapInstance);
-            distributorDottedLines.push(line);
-
-            var midLat = (distLat + pt[0]) / 2;
-            var midLng = (distLng + pt[1]) / 2;
-            var distBadgeHtml = '<div style="background:rgba(15,23,42,0.92);color:#FFFFFF;padding:2px 8px;border-radius:6px;font-size:10px;font-weight:800;border:1px solid rgba(239,68,68,0.7);white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.35);letter-spacing:0.3px;">📏 ' + distKm + ' KM from Main Pin</div>';
-            var distBadgeIcon = L.divIcon({
-                className: 'polygon-dist-pill-icon',
-                html: distBadgeHtml,
-                iconSize: [165, 22],
-                iconAnchor: [82, 11]
-            });
-            var distBadge = L.marker([midLat, midLng], { icon: distBadgeIcon, interactive: false }).addTo(mapInstance);
-            distributorDistanceBadges.push(distBadge);
-
-            var vertexHtml = '<div style="width:26px;height:26px;border-radius:50%;background:#DC2626;color:#FFF;font-size:11.5px;font-weight:900;display:flex;align-items:center;justify-content:center;border:2.5px solid #FFFFFF;box-shadow:0 3px 8px rgba(0,0,0,0.45);cursor:default;">' + (idx + 1) + '</div>';
-            var vertexIcon = L.divIcon({
-                className: 'polygon-vertex-badge-icon',
-                html: vertexHtml,
-                iconSize: [26, 26],
-                iconAnchor: [13, 13]
-            });
-            var vertexMarker = L.marker(pt, { icon: vertexIcon }).addTo(mapInstance);
-            distributorPolygonMarkers.push(vertexMarker);
-        });
+        distributorBaseMarker = L.circleMarker([distLat, distLng], {
+            radius: 6,
+            color: '#FFFFFF',
+            weight: 2,
+            fillColor: '#0F172A',
+            fillOpacity: 1
+        }).addTo(mapInstance);
+        distributorBaseMarker.bindTooltip((dist ? dist.name : 'Distributor') + ' (Hub)', { direction: 'top', offset: [0, -6] });
 
         return distributorPolygon;
     } else {
         distributorCircle = L.circle([distLat, distLng], {
             radius: radiusKm * 1000,
-            color: '#2563EB',
-            fillColor: '#3B82F6',
-            fillOpacity: 0.12,
-            weight: 2.2,
+            color: '#DC2626',
+            fillColor: '#EF4444',
+            fillOpacity: 0.10,
+            weight: 2,
             dashArray: '6, 6'
         }).addTo(mapInstance);
 
-        var distPinHtml = '<div class="distributor-base-pin">📍 ' + (dist ? dist.name : 'Distributor') + ' Base (' + radiusKm + 'km)</div>';
-        var distIcon = L.divIcon({
-            className: 'dist-base-custom-icon',
-            html: distPinHtml,
-            iconAnchor: [45, 12]
-        });
-        distributorBaseMarker = L.marker([distLat, distLng], { icon: distIcon }).addTo(mapInstance);
-        distributorBaseMarker.bindPopup('<strong>' + (dist ? dist.name : 'Distributor') + ' Territory Center</strong><br>' + (dist ? dist.territory_name : '') + '<br>Radius: ' + radiusKm + ' km');
+        distributorBaseMarker = L.circleMarker([distLat, distLng], {
+            radius: 6,
+            color: '#FFFFFF',
+            weight: 2,
+            fillColor: '#0F172A',
+            fillOpacity: 1
+        }).addTo(mapInstance);
+        distributorBaseMarker.bindTooltip((dist ? dist.name : 'Distributor') + ' (' + radiusKm + ' km)', { direction: 'top', offset: [0, -6] });
 
         return distributorCircle;
     }
@@ -1306,10 +1008,8 @@ function loadVisitOnMap(visitId) {
     // 1. Draw Distributor Territory (Polygon or Circle)
     var territoryLayer = renderDistributorTerritory(dist);
 
-    // 2. Add Pulsing/Blinking Visit Marker Dot (Green if inside, Yellow if outside)
-    var isGreen = visit.is_green;
-    var markerClass = isGreen ? 'marker-green' : 'marker-yellow';
-    var markerHtml = '<div class="pulsing-marker-wrapper ' + markerClass + '" title="' + (isGreen ? 'Within Territory (Green Mark)' : 'Outside Territory (Yellow Mark)') + '">' +
+    // 2. Blinking Yellow Visit Marker Dot
+    var markerHtml = '<div class="pulsing-marker-wrapper marker-yellow" title="' + escapeHtml(visit.shop_name) + '">' +
         '<span class="pulse-ring"></span>' +
         '<span class="core-dot"></span>' +
     '</div>';
@@ -1324,24 +1024,15 @@ function loadVisitOnMap(visitId) {
     var visitMarker = L.marker([visit.latitude, visit.longitude], { icon: pulsingIcon }).addTo(mapInstance);
     mapMarkers.push(visitMarker);
 
-    var popupContent = '<div style="font-size:12.5px;min-width:180px;">' +
-        '<strong>' + visit.shop_name + '</strong><br>' +
-        '<span style="color:#64748B;">Agent: ' + visit.owner_name + '</span><br>' +
-        (isGreen ? '<span style="color:#16A34A;font-weight:800;">🟢 In Area (Green Mark)</span>' : '<span style="color:#D97706;font-weight:800;">🟡 Out of Area (Yellow Mark)</span>') + '<br>' +
+    var popupContent = '<div style="font-size:12.5px;min-width:170px;">' +
+        '<strong>' + escapeHtml(visit.shop_name) + '</strong><br>' +
+        '<span style="color:#64748B;">Agent: ' + escapeHtml(visit.owner_name) + '</span><br>' +
         '<span style="font-size:11px;color:#64748B;">Distance: ' + (visit.distance_from_distributor_km || 0) + ' km</span>' +
     '</div>';
     visitMarker.bindPopup(popupContent);
     visitMarker.on('click', function() { updateDetailsPane(visit); });
 
-    // 3. Draw Connecting Distance Line
-    distanceLine = L.polyline([[distLat, distLng], [visit.latitude, visit.longitude]], {
-        color: isGreen ? '#16A34A' : '#EAB308',
-        weight: 2.2,
-        dashArray: '5, 5'
-    }).addTo(mapInstance);
-    distanceLine.bindTooltip('Distance: ' + (visit.distance_from_distributor_km || 0) + ' km', { permanent: true, direction: 'center', className: 'dist-tooltip' });
-
-    // 4. Fit Bounds to comfortably encompass territory and marker
+    // 3. Fit Bounds to comfortably encompass territory and marker
     var group = L.featureGroup([territoryLayer, visitMarker]);
     mapInstance.fitBounds(group.getBounds().pad(0.18));
 }
@@ -1395,20 +1086,9 @@ function plotAllVisitsOnMap() {
 }
 
 function updateDetailsPane(v) {
+    if (!document.getElementById('paneShopName')) return;
     document.getElementById('paneShopName').innerText = v.shop_name;
     document.getElementById('paneAgentCode').innerText = 'Code: ' + v.agent_code;
-
-    // Header badge
-    var headerBadge = document.getElementById('modalGeofenceHeaderBadge');
-    if (v.is_green) {
-        headerBadge.style.background = '#DCFCE7';
-        headerBadge.style.color = '#166534';
-        headerBadge.innerText = '🟢 Inside Area (Green Mark)';
-    } else {
-        headerBadge.style.background = '#FEF3C7';
-        headerBadge.style.color = '#92400E';
-        headerBadge.innerText = '🟡 Out of Area (Yellow Mark)';
-    }
 
     // Status badge
     var statusBadge = document.getElementById('paneStatusBadge');
@@ -1505,47 +1185,6 @@ function updateDetailsPane(v) {
         selfieImg.style.display = 'none';
         selfiePlaceholder.style.display = 'flex';
     }
-
-    // Action Buttons
-    document.getElementById('paneEditLink').href = v.edit_url;
-    var actionsContainer = document.getElementById('paneActionButtonsContainer');
-    actionsContainer.innerHTML = '';
-
-    if (v.status !== 'approved') {
-        var approveForm = document.createElement('form');
-        approveForm.method = 'POST';
-        approveForm.action = v.status_url;
-        approveForm.style.display = 'inline';
-        approveForm.innerHTML = '@csrf @method("PATCH")<input type="hidden" name="status" value="approved">' +
-            '<button type="submit" class="btn btn-sm btn-primary" style="background:#16A34A;border-color:#16A34A;padding:6px 12px;font-weight:700;">✓ Approve</button>';
-        actionsContainer.appendChild(approveForm);
-    }
-
-    var rejectBtn = document.createElement('button');
-    rejectBtn.type = 'button';
-    rejectBtn.className = 'btn btn-sm btn-outline';
-    rejectBtn.style.color = '#DC2626';
-    rejectBtn.style.borderColor = '#FCA5A5';
-    rejectBtn.style.fontWeight = '700';
-    rejectBtn.style.padding = '6px 12px';
-    rejectBtn.innerText = '✗ Reject';
-    rejectBtn.onclick = function() {
-        openStatusModal(v.id, v.shop_name, 'rejected');
-    };
-    actionsContainer.appendChild(rejectBtn);
-
-    var cancelBtn = document.createElement('button');
-    cancelBtn.type = 'button';
-    cancelBtn.className = 'btn btn-sm btn-outline';
-    cancelBtn.style.color = '#64748B';
-    cancelBtn.style.borderColor = '#CBD5E1';
-    cancelBtn.style.fontWeight = '700';
-    cancelBtn.style.padding = '6px 12px';
-    cancelBtn.innerText = 'Cancel';
-    cancelBtn.onclick = function() {
-        openStatusModal(v.id, v.shop_name, 'cancelled');
-    };
-    actionsContainer.appendChild(cancelBtn);
 }
 
 function previewPanePhoto(url, title) {
@@ -1777,6 +1416,195 @@ function openFullRemarkModal(visitId, shopName, fullRemark, status) {
 function closeFullRemarkModal() {
     document.getElementById('fullRemarkModal').style.display = 'none';
 }
+
+function toggleVisitFilterPanel(forceState) {
+    const panel = document.getElementById('visitFilterPanel');
+    const btn = document.getElementById('filterToggleBtn');
+    if (!panel) return;
+    const isOpen = panel.classList.contains('is-open');
+    const shouldOpen = typeof forceState === 'boolean' ? forceState : !isOpen;
+    if (shouldOpen) {
+        panel.classList.add('is-open');
+        panel.style.maxHeight = (panel.scrollHeight + 280) + 'px';
+    } else {
+        panel.style.maxHeight = panel.scrollHeight + 'px';
+        requestAnimationFrame(() => {
+            panel.classList.remove('is-open');
+            panel.style.maxHeight = '0px';
+        });
+    }
+    if (btn) {
+        btn.classList.toggle('btn-primary', shouldOpen);
+        btn.classList.toggle('btn-outline', !shouldOpen);
+        btn.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const vInput = document.getElementById('visitSearchInput');
+    const vMenu = document.getElementById('visitSearchSuggestions');
+    let vTimer = null;
+
+    if (vInput && vMenu) {
+        vInput.addEventListener('input', () => {
+            const q = vInput.value.trim();
+            clearTimeout(vTimer);
+            if (q.length < 1) {
+                vMenu.style.display = 'none';
+                vMenu.innerHTML = '';
+                return;
+            }
+            vTimer = setTimeout(async () => {
+                try {
+                    const res = await fetch('{{ route("visits.index") }}?autocomplete=1&q=' + encodeURIComponent(q), {
+                        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                    });
+                    const data = await res.json();
+                    const items = Array.isArray(data.items) ? data.items : [];
+                    if (items.length === 0) {
+                        vMenu.innerHTML = '<div style="padding:10px 12px;font-size:12px;color:#64748B;">No exact match — click Apply Filter for related search.</div>';
+                        vMenu.style.display = 'block';
+                        return;
+                    }
+                    vMenu.innerHTML = items.map((a) => {
+                        const sub = [a.agent_code, a.owner_name, a.phone, a.city].filter(Boolean).join(' • ');
+                        return '<div class="vm-autocomplete-item" data-pick="' + escapeHtml(a.shop_name) + '">' +
+                            '<div><div style="font-weight:700;color:#0F172A;">' + escapeHtml(a.shop_name) + '</div>' +
+                            (sub ? '<div style="font-size:11px;color:#64748B;">' + escapeHtml(sub) + '</div>' : '') +
+                            '</div><span style="font-size:11px;font-weight:700;color:#2563EB;">Select</span></div>';
+                    }).join('');
+                    vMenu.style.display = 'block';
+                } catch (_) {}
+            }, 200);
+        });
+
+        vMenu.addEventListener('click', (e) => {
+            const item = e.target.closest('.vm-autocomplete-item');
+            if (!item) return;
+            vInput.value = item.getAttribute('data-pick') || '';
+            vMenu.style.display = 'none';
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('#visitSearchInput') && !e.target.closest('#visitSearchSuggestions')) {
+                vMenu.style.display = 'none';
+            }
+        });
+    }
+
+    // AJAX 10-Distributor Search Dropdown
+    const dInput = document.getElementById('visitDistSearchInput');
+    const dIdInput = document.getElementById('visitDistIdInput');
+    const dMenu = document.getElementById('visitDistMenu');
+    let dTimer = null;
+
+    async function loadDistributorOptions(q) {
+        if (!dMenu) return;
+        try {
+            const res = await fetch('{{ route("visits.index") }}?distributor_autocomplete=1&q=' + encodeURIComponent(q || ''), {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            const data = await res.json();
+            const items = Array.isArray(data.items) ? data.items : [];
+
+            let html = '';
+            if (items.length === 0) {
+                html = '<div style="padding:10px 12px;font-size:12px;color:#64748B;">No matching distributor found — click Apply Filter for related search.</div>';
+            } else {
+                html = items.map((d) => {
+                    const label = d.name + ' (' + (d.distributor_code || 'RD-AREA') + ')';
+                    const sub = [d.distributor_code, d.city].filter(Boolean).join(' • ');
+                    return '<div class="vm-autocomplete-item" data-dist-id="' + d.id + '" data-dist-label="' + escapeHtml(label) + '">' +
+                        '<div><div style="font-weight:700;color:#0F172A;">' + escapeHtml(d.name) + '</div>' +
+                        (sub ? '<div style="font-size:11px;color:#64748B;">' + escapeHtml(sub) + '</div>' : '') +
+                        '</div><span style="font-size:11px;font-weight:700;color:#2563EB;">Select</span></div>';
+                }).join('');
+            }
+            dMenu.innerHTML = html;
+            dMenu.style.display = 'block';
+        } catch (_) {}
+    }
+
+    if (dInput && dMenu && dIdInput) {
+        dInput.addEventListener('input', () => {
+            const q = dInput.value.trim();
+            clearTimeout(dTimer);
+            if (q.length < 1) {
+                dIdInput.value = '';
+                dMenu.style.display = 'none';
+                dMenu.innerHTML = '';
+                return;
+            }
+            dTimer = setTimeout(() => loadDistributorOptions(q), 200);
+        });
+        dMenu.addEventListener('click', (e) => {
+            const item = e.target.closest('.vm-autocomplete-item');
+            if (!item) return;
+            dIdInput.value = item.getAttribute('data-dist-id') || '';
+            dInput.value = item.getAttribute('data-dist-label') || '';
+            dMenu.style.display = 'none';
+        });
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('#visitDistSearchInput') && !e.target.closest('#visitDistMenu')) {
+                dMenu.style.display = 'none';
+            }
+        });
+    }
+    // Infinite Scroll with Skeleton Effect (20 per batch, works with & without filters)
+    let visitsPage = 1;
+    let visitsHasMore = {{ $visits->hasMorePages() ? 'true' : 'false' }};
+    let visitsLoading = false;
+    const visitsTbody = document.getElementById('visitsTableBody');
+    const visitsSkeleton = document.getElementById('visitsSkeletonRows');
+    const visitsSentinel = document.getElementById('visitsScrollSentinel');
+    const visitsLoadedCountEl = document.getElementById('visitsLoadedCount');
+    const visitsAllLoadedEl = document.getElementById('visitsAllLoadedMsg');
+
+    async function loadMoreVisitsWithSkeleton() {
+        if (!visitsHasMore || visitsLoading || !visitsTbody) return;
+        visitsLoading = true;
+        if (visitsSkeleton) visitsSkeleton.style.display = 'table-row-group';
+
+        const nextPage = visitsPage + 1;
+        const url = new URL(window.location.href);
+        url.searchParams.set('page', String(nextPage));
+        url.searchParams.set('load_more', '1');
+
+        try {
+            const res = await fetch(url.toString(), {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            const data = await res.json();
+            if (data.html) {
+                visitsTbody.insertAdjacentHTML('beforeend', data.html);
+            }
+            if (Array.isArray(data.visits_json)) {
+                visitsDataset = visitsDataset.concat(data.visits_json);
+            }
+            visitsPage = nextPage;
+            visitsHasMore = !!data.has_more;
+            if (visitsLoadedCountEl) {
+                visitsLoadedCountEl.textContent = String(visitsTbody.querySelectorAll('tr').length);
+            }
+            if (!visitsHasMore && visitsAllLoadedEl) {
+                visitsAllLoadedEl.style.display = 'block';
+            }
+        } catch (_) {
+        } finally {
+            visitsLoading = false;
+            if (visitsSkeleton) visitsSkeleton.style.display = 'none';
+        }
+    }
+
+    if (visitsSentinel && 'IntersectionObserver' in window) {
+        const vObserver = new IntersectionObserver((entries) => {
+            if (entries[0].isIntersecting && visitsHasMore && !visitsLoading) {
+                loadMoreVisitsWithSkeleton();
+            }
+        }, { rootMargin: '220px' });
+        vObserver.observe(visitsSentinel);
+    }
+});
 
 function escapeHtml(str) {
     if (!str) return '';

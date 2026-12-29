@@ -7,6 +7,118 @@
 @push('styles')
 <link rel="stylesheet" href="{{ asset('vendor/leaflet/leaflet.css') }}">
 <style>
+/* Sharp 2px border-radius across User List UI */
+.main-content .card,
+.main-content .stat-card,
+.main-content .stat-icon,
+.main-content .enterprise-table-card,
+.main-content .table-wrap-bordered,
+.main-content .table-action-btn,
+.main-content .form-control,
+.main-content .btn,
+.main-content input,
+.main-content select,
+.profile-sub-toolbar .btn,
+.um-filter-panel,
+.um-filter-panel .form-control,
+.um-filter-panel .filter-select,
+.um-filter-panel .btn,
+.um-filter-panel input,
+.um-filter-panel select,
+.filter-autocomplete-menu,
+.action-modal-card,
+.action-modal-card .btn,
+.action-modal-card input,
+.action-modal-card select,
+.action-modal-card textarea,
+.user-map-modal-dialog,
+.user-map-modal-dialog .map-filter-chip,
+.user-map-details-pane .btn {
+    border-radius: 2px !important;
+}
+.user-map-details-pane {
+    border-left: 1px solid #E2E8F0 !important;
+}
+.um-form-label {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    margin-bottom: 5px;
+}
+.um-input {
+    width: 100%;
+    height: 38px;
+    padding: 6px 10px;
+    border: 1px solid #CBD5E1;
+    border-radius: 2px !important;
+    background: #FFFFFF;
+    font-size: 13px;
+    color: #0F172A;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.um-input:focus {
+    outline: none;
+    border-color: #2563EB;
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+}
+.um-collapse-panel {
+    overflow: hidden;
+    max-height: 0;
+    opacity: 0;
+    margin-bottom: 0;
+    transform: translateY(-6px);
+    pointer-events: none;
+    transition: max-height 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease, transform 0.28s ease, margin-bottom 0.28s ease;
+}
+.um-collapse-panel.is-open {
+    overflow: visible !important;
+    opacity: 1;
+    margin-bottom: 14px;
+    transform: translateY(0);
+    pointer-events: auto;
+}
+.main-content {
+    padding-top: 12px !important;
+}
+.filter-autocomplete-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    background: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14);
+    z-index: 1200;
+    max-height: 260px;
+    overflow-y: auto;
+    display: none;
+}
+.filter-autocomplete-item {
+    padding: 8px 12px;
+    border-bottom: 1px solid #F1F5F9;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    font-size: 12.5px;
+}
+.filter-autocomplete-item:hover {
+    background: #F8FAFC;
+}
+.filter-autocomplete-item:last-child {
+    border-bottom: none;
+}
+.main-content .role-pill,
+.main-content .status-badge,
+.main-content .dist-code-badge,
+.main-content .badge {
+    border-radius: 3px !important;
+}
+
 /* Map Action Button */
 .table-action-btn.action-map {
     background: #F0F9FF;
@@ -26,7 +138,7 @@
     font-size: 10px;
     font-weight: 800;
     padding: 1px 6px;
-    border-radius: 999px;
+    border-radius: 2px;
     cursor: pointer;
     line-height: 1.3;
     transition: all 0.15s ease;
@@ -200,25 +312,24 @@
             </div>
 
             <div class="profile-toolbar-right">
+                @php
+                    $hasUserFilters = request()->hasAny(['search', 'role', 'status', 'from_date', 'to_date']);
+                @endphp
                 <!-- Filter Toggle Button -->
                 <button
                     type="button"
-                    class="btn btn-outline btn-sm filter-toggle-btn {{ request()->hasAny(['search', 'role', 'status']) ? 'is-active' : '' }}"
+                    class="btn btn-sm {{ $hasUserFilters ? 'btn-primary' : 'btn-outline' }}"
                     id="filterToggleBtn"
-                    aria-expanded="{{ request()->hasAny(['search', 'role', 'status']) ? 'true' : 'false' }}"
-                    aria-controls="filterDrawer"
+                    onclick="toggleUserFilterPanel()"
+                    aria-expanded="{{ $hasUserFilters ? 'true' : 'false' }}"
+                    aria-controls="userFilterPanel"
                     title="Toggle Filter Options"
+                    style="border-radius:2px;display:inline-flex;align-items:center;gap:6px;font-weight:700;"
                 >
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                         <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
                     </svg>
-                    <span>Filters</span>
-                    @if (request()->hasAny(['search', 'role', 'status']))
-                        <span class="filter-badge-dot"></span>
-                    @endif
-                    <svg class="filter-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                        <polyline points="6 9 12 15 18 9"/>
-                    </svg>
+                    <span>Filter</span>
                 </button>
 
                 @if (auth()->user()->isAdmin())
@@ -232,67 +343,89 @@
                 @endif
             </div>
         </div>
+    </section>
+@endsection
 
-        <!-- Expandable Filter Drawer with Smooth Transition -->
-        <div class="filter-drawer {{ request()->hasAny(['search', 'role', 'status']) ? 'is-open' : '' }}" id="filterDrawer">
-            <form method="GET" action="{{ route('users.index') }}" class="filter-drawer-form" id="usersFilterForm">
-                <div class="filter-fields-row">
-                    <div class="filter-input-wrap">
-                        <svg class="filter-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <circle cx="11" cy="11" r="8"/>
-                            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-                        </svg>
-                        <input
-                            type="search"
-                            name="search"
-                            class="form-control"
-                            placeholder="Search name, email, RD-DIST code, territory..."
-                            value="{{ request('search') }}"
-                        >
-                    </div>
+@section('content')
+    @php
+        $hasUserFilters = request()->hasAny(['search', 'role', 'status', 'from_date', 'to_date']);
+    @endphp
 
-                    <select name="role" class="filter-select">
+    <!-- Master-Style Collapsible Filter Panel -->
+    <div id="userFilterPanel"
+         class="um-collapse-panel um-filter-panel {{ $hasUserFilters ? 'is-open' : '' }}"
+         style="{{ $hasUserFilters ? 'max-height:600px;' : '' }}">
+        <div style="background:#fff;border:1px solid #CBD5E1;border-top:3px solid #2563EB;border-radius:2px;padding:14px 16px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid #F1F5F9;">
+                <span style="font-size:13px;font-weight:800;color:#0F172A;">Filter Distributors &amp; Users</span>
+                <button type="button" onclick="toggleUserFilterPanel(false)" class="btn btn-outline btn-sm" style="border-radius:2px;padding:2px 8px;font-size:11.5px;">Close</button>
+            </div>
+            <form method="GET" action="{{ route('users.index') }}" id="usersFilterForm" style="display:grid;grid-template-columns:minmax(220px, 2fr) repeat(2, minmax(130px, 1fr)) repeat(2, minmax(135px, 1fr)) minmax(150px, 1fr) auto;gap:10px;align-items:center;">
+                <div style="position:relative;">
+                    <input
+                        type="search"
+                        name="search"
+                        id="userSearchInput"
+                        autocomplete="off"
+                        class="um-input"
+                        placeholder="Search name, RD code, district, phone..."
+                        aria-label="Search Name / RD Code / District"
+                        value="{{ request('search') }}"
+                    >
+                    <div id="userSearchSuggestions" class="filter-autocomplete-menu"></div>
+                </div>
+
+                <div>
+                    <select id="userRoleFilter" name="role" aria-label="Role" class="um-input">
                         <option value="">All Roles</option>
                         <option value="distributor" {{ request('role') === 'distributor' ? 'selected' : '' }}>Distributor</option>
                         <option value="admin" {{ request('role') === 'admin' ? 'selected' : '' }}>Admin</option>
                         <option value="staff" {{ request('role') === 'staff' ? 'selected' : '' }}>Staff</option>
                         <option value="customer" {{ request('role') === 'customer' ? 'selected' : '' }}>Customer</option>
                     </select>
+                </div>
 
-                    <select name="status" class="filter-select">
+                <div>
+                    <select id="userStatusFilter" name="status" aria-label="Status" class="um-input">
                         <option value="">All Status</option>
                         <option value="active" {{ request('status') === 'active' ? 'selected' : '' }}>Verified &amp; Allowed</option>
                         <option value="pending_verify" {{ request('status') === 'pending_verify' ? 'selected' : '' }}>Pending Verification</option>
                         <option value="inactive" {{ request('status') === 'inactive' ? 'selected' : '' }}>Blocked / Inactive</option>
                     </select>
-
-                    <div style="display:flex;gap:8px;">
-                        <button type="submit" class="btn btn-primary btn-sm">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                                <polyline points="20 6 9 17 4 12"/>
-                            </svg>
-                            <span>Apply Filters</span>
-                        </button>
-                        @if (request()->hasAny(['search', 'role', 'status']))
-                            <a href="{{ route('users.index') }}" class="btn btn-outline btn-sm">Reset</a>
-                        @endif
-                    </div>
                 </div>
 
-                <div class="filter-chips-row">
-                    <span style="font-weight:600;">Quick Presets:</span>
-                    <a href="{{ route('users.index') }}" class="filter-chip {{ !request()->hasAny(['role', 'status']) ? 'is-active' : '' }}">All Accounts</a>
-                    <a href="{{ route('users.index', ['role' => 'distributor']) }}" class="filter-chip {{ request('role') === 'distributor' && !request('status') ? 'is-active' : '' }}">Distributors Only</a>
-                    <a href="{{ route('users.index', ['status' => 'pending_verify']) }}" class="filter-chip {{ request('status') === 'pending_verify' ? 'is-active' : '' }}">Pending Verification</a>
-                    <a href="{{ route('users.index', ['status' => 'active']) }}" class="filter-chip {{ request('status') === 'active' ? 'is-active' : '' }}">Verified &amp; Allowed</a>
-                    <a href="{{ route('users.index', ['role' => 'admin']) }}" class="filter-chip {{ request('role') === 'admin' ? 'is-active' : '' }}">Admins</a>
+                <div>
+                    <input type="date" id="userFromDate" name="from_date" title="From Date" aria-label="From Date" value="{{ request('from_date') }}" class="um-input">
+                </div>
+
+                <div>
+                    <input type="date" id="userToDate" name="to_date" title="To Date" aria-label="To Date" value="{{ request('to_date') }}" class="um-input">
+                </div>
+
+                <div>
+                    <select id="quickPresetSelect" aria-label="Quick Presets" class="um-input" onchange="if(this.value) window.location.href = this.value;">
+                        <option value="{{ route('users.index') }}" {{ !request()->hasAny(['role', 'status']) ? 'selected' : '' }}>All Accounts</option>
+                        <option value="{{ route('users.index', ['role' => 'distributor']) }}" {{ request('role') === 'distributor' && !request('status') ? 'selected' : '' }}>Distributors Only</option>
+                        <option value="{{ route('users.index', ['status' => 'pending_verify']) }}" {{ request('status') === 'pending_verify' ? 'selected' : '' }}>Pending Verification</option>
+                        <option value="{{ route('users.index', ['status' => 'active']) }}" {{ request('status') === 'active' ? 'selected' : '' }}>Verified &amp; Allowed</option>
+                        <option value="{{ route('users.index', ['role' => 'admin']) }}" {{ request('role') === 'admin' ? 'selected' : '' }}>Admins</option>
+                    </select>
+                </div>
+
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <button type="submit" class="btn btn-primary btn-sm" style="height:38px;padding:0 16px;border-radius:2px;display:inline-flex;align-items:center;gap:6px;font-weight:700;">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                            <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
+                        </svg>
+                        <span>Apply Filter</span>
+                    </button>
+                    @if ($hasUserFilters)
+                        <a href="{{ route('users.index') }}" class="btn btn-outline btn-sm" style="height:38px;padding:0 12px;border-radius:2px;display:inline-flex;align-items:center;">Reset</a>
+                    @endif
                 </div>
             </form>
         </div>
-    </section>
-@endsection
-
-@section('content')
+    </div>
 
     <!-- <div class="grid-4">
         <div class="stat-card">
@@ -343,7 +476,7 @@
             <div class="table-preload-container" id="preloadControls">
                 <div id="preloadSpinner" class="preload-spinner-wrap" style="display:none;">
                     <div class="preload-spinner-ring"></div>
-                    <span>Preloading next 10 accounts...</span>
+                    <span>Preloading next 20 accounts...</span>
                 </div>
 
                 @if ($users->hasMorePages())
@@ -352,7 +485,7 @@
                             <polyline points="7 13 12 18 17 13"/>
                             <polyline points="7 6 12 11 17 6"/>
                         </svg>
-                        <span>Load More Accounts (+10)</span>
+                        <span>Load More Accounts (+20)</span>
                     </button>
                 @endif
             </div>
@@ -437,7 +570,7 @@
                                         <line x1="12" y1="16" x2="12" y2="12"/>
                                         <line x1="12" y1="8" x2="12.01" y2="8"/>
                                     </svg>
-                                    <span>Distributor will be updated with this password and authorized for instant mobile app login.</span>
+                                    <span>New password will be set for mobile app login.</span>
                                 </div>
                             </div>
                         </div>
@@ -501,40 +634,38 @@
     <div id="userVisitsMapModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.65);z-index:9999;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(3px);">
         <div class="user-map-modal-dialog">
             <!-- Modal Header -->
-            <div style="padding:14px 20px;background:#0F172A;color:#FFFFFF;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #1E293B;">
-                <div style="display:flex;align-items:center;gap:12px;">
-                    <div style="width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;font-size:18px;">
-                        🗺️
+            <div style="padding:12px 18px;background:#0F172A;color:#FFFFFF;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #1E293B;">
+                <div>
+                    <div style="font-weight:800;font-size:15px;color:#FFFFFF;display:flex;align-items:center;gap:8px;">
+                        <span id="userMapHeaderTitle">Distributor Visits Map</span>
+                        <span id="userMapDistCodeBadge" class="font-mono" style="display:inline-block;padding:2px 7px;border-radius:2px;font-size:11px;font-weight:700;background:#2563EB;color:#FFFFFF;">
+                            RD-DIST-01
+                        </span>
                     </div>
-                    <div>
-                        <div style="font-weight:900;font-size:16px;color:#FFFFFF;display:flex;align-items:center;gap:8px;">
-                            <span id="userMapHeaderTitle">Distributor Visits Map</span>
-                            <span id="userMapDistCodeBadge" class="font-mono" style="display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:800;background:#3B82F6;color:#FFFFFF;">
-                                RD-DIST-01
-                            </span>
-                        </div>
-                        <div style="font-size:12px;color:#94A3B8;margin-top:2px;" id="userMapHeaderSubtitle">
-                            Territory Boundary &amp; Live Market Visits Status Dots
-                        </div>
+                    <div style="font-size:11.5px;color:#94A3B8;margin-top:2px;" id="userMapHeaderSubtitle">
+                        Territory Boundary &amp; Market Visits
                     </div>
                 </div>
 
                 <!-- Status Filter Chips Toolbar -->
-                <div style="display:flex;align-items:center;gap:8px;">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                     <button type="button" class="map-filter-chip active" id="chipFilterAll" onclick="filterUserMapVisits('all')">
-                        📋 All (<span id="countMapAll">0</span>)
+                        All (<span id="countMapAll">0</span>)
                     </button>
-                    <button type="button" class="map-filter-chip chip-green" id="chipFilterGreen" onclick="filterUserMapVisits('green')">
-                        🟢 Approved (<span id="countMapApproved">0</span>)
+                    <button type="button" class="map-filter-chip chip-green" id="chipFilterGreen" onclick="filterUserMapVisits('green')" style="display:inline-flex;align-items:center;gap:5px;">
+                        <span style="width:8px;height:8px;border-radius:999px;background:#16A34A;display:inline-block;"></span>
+                        Approved (<span id="countMapApproved">0</span>)
                     </button>
-                    <button type="button" class="map-filter-chip chip-yellow" id="chipFilterYellow" onclick="filterUserMapVisits('yellow')">
-                        🟡 Pending (<span id="countMapPending">0</span>)
+                    <button type="button" class="map-filter-chip chip-yellow" id="chipFilterYellow" onclick="filterUserMapVisits('yellow')" style="display:inline-flex;align-items:center;gap:5px;">
+                        <span style="width:8px;height:8px;border-radius:999px;background:#EAB308;display:inline-block;"></span>
+                        Pending (<span id="countMapPending">0</span>)
                     </button>
-                    <button type="button" class="map-filter-chip chip-red" id="chipFilterRed" onclick="filterUserMapVisits('red')">
-                        🔴 Cancel / Reject (<span id="countMapCancelled">0</span>)
+                    <button type="button" class="map-filter-chip chip-red" id="chipFilterRed" onclick="filterUserMapVisits('red')" style="display:inline-flex;align-items:center;gap:5px;">
+                        <span style="width:8px;height:8px;border-radius:999px;background:#DC2626;display:inline-block;"></span>
+                        Cancel / Reject (<span id="countMapCancelled">0</span>)
                     </button>
 
-                    <button type="button" onclick="closeUserVisitsMapModal()" style="background:rgba(255,255,255,0.1);border:none;width:32px;height:32px;border-radius:50%;color:#FFFFFF;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1;margin-left:6px;" title="Close Map">
+                    <button type="button" onclick="closeUserVisitsMapModal()" style="background:rgba(255,255,255,0.1);border:none;width:30px;height:30px;border-radius:2px;color:#FFFFFF;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1;margin-left:6px;" title="Close Map">
                         &times;
                     </button>
                 </div>
@@ -545,84 +676,67 @@
                 <!-- Left: Interactive Leaflet Map Canvas -->
                 <div class="user-map-canvas-pane">
                     <div id="userVisitsMapCanvas" style="width:100%;height:100%;"></div>
-
-                    <!-- Floating Legend -->
-                    <div style="position:absolute;bottom:14px;left:14px;background:rgba(255,255,255,0.95);backdrop-filter:blur(4px);border:1px solid #CBD5E1;border-radius:12px;padding:10px 14px;font-size:11.5px;font-weight:700;box-shadow:0 4px 6px rgba(0,0,0,0.1);z-index:999;color:#0F172A;line-height:1.6;">
-                        <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px;">
-                            <span id="userMapLegendBoundaryIcon" style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#3B82F6;border:1.5px dashed #1D4ED8;"></span>
-                            <span id="userMapLegendBoundaryText">Distributor Territory Boundary</span>
-                        </div>
-                        <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px;">
-                            <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#16A34A;box-shadow:0 0 0 3px rgba(22,163,74,0.4);"></span>
-                            <span>🟢 Approved Visits (Green Dot)</span>
-                        </div>
-                        <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px;">
-                            <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#EAB308;box-shadow:0 0 0 3px rgba(234,179,8,0.5);"></span>
-                            <span>🟡 Pending Visits (Yellow Dot)</span>
-                        </div>
-                        <div style="display:flex;align-items:center;gap:8px;">
-                            <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#DC2626;box-shadow:0 0 0 3px rgba(220,38,38,0.4);"></span>
-                            <span>🔴 Cancelled / Rejected Visits (Red Dot)</span>
-                        </div>
-                    </div>
                 </div>
 
                 <!-- Right: Visit Details / Inspector Pane -->
                 <div class="user-map-details-pane">
                     <div style="padding:14px 16px;background:#F8FAFC;border-bottom:1px solid #E2E8F0;">
                         <div style="font-size:11px;font-weight:800;color:#64748B;text-transform:uppercase;letter-spacing:0.5px;">Selected Visit Details</div>
-                        <div id="inspectorShopTitle" style="font-weight:900;font-size:16px;color:#0F172A;margin-top:2px;">Select a dot on map</div>
+                        <div id="inspectorShopTitle" style="font-weight:800;font-size:15px;color:#0F172A;margin-top:2px;">Select a dot on map</div>
                         <div id="inspectorAgentSubtitle" style="font-size:12px;color:#64748B;margin-top:1px;">Click any visit marker to view info</div>
                     </div>
 
                     <div style="padding:16px;flex:1;overflow-y:auto;" id="inspectorDetailsContent">
                         <!-- Default placeholder -->
-                        <div id="inspectorPlaceholder" style="text-align:center;padding:40px 10px;color:#94A3B8;">
-                            <div style="font-size:32px;margin-bottom:8px;">📍</div>
+                        <div id="inspectorPlaceholder" style="text-align:center;padding:40px 12px;color:#94A3B8;">
+                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="1.8" style="margin-bottom:8px;">
+                                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+                                <circle cx="12" cy="10" r="3"/>
+                            </svg>
                             <div style="font-weight:700;color:#475569;font-size:13.5px;">Interactive Visit Map</div>
                             <p style="font-size:12px;margin-top:4px;color:#64748B;">
-                                Click on any green, yellow, or red dot on the map to inspect shop details, GPS distance, and admin remarks.
+                                Click on any dot on the map to inspect shop details, GPS distance, and admin remarks.
                             </p>
                         </div>
 
                         <!-- Dynamic Card -->
                         <div id="inspectorCard" style="display:none;">
-                            <div id="inspectorStatusBadge" style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:800;margin-bottom:12px;">
+                            <div id="inspectorStatusBadge" style="display:inline-block;padding:4px 10px;border-radius:2px;border:1px solid transparent;font-size:11.5px;font-weight:800;margin-bottom:12px;">
                                 Status
                             </div>
 
-                            <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:12px;font-size:12.5px;margin-bottom:12px;">
-                                <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
-                                    <span style="color:#64748B;">Agent / Owner:</span>
-                                    <strong id="inspectorOwnerName" style="color:#0F172A;">-</strong>
+                            <div style="background:#FFFFFF;border:1px solid #CBD5E1;border-radius:2px;font-size:12.5px;margin-bottom:12px;overflow:hidden;">
+                                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid #E2E8F0;">
+                                    <span style="color:#64748B;font-weight:600;">Agent / Owner</span>
+                                    <strong id="inspectorOwnerName" style="color:#0F172A;text-align:right;">-</strong>
                                 </div>
-                                <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
-                                    <span style="color:#64748B;">Phone:</span>
-                                    <span id="inspectorPhone" style="font-weight:700;color:#0F172A;">-</span>
+                                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid #E2E8F0;background:#F8FAFC;">
+                                    <span style="color:#64748B;font-weight:600;">Phone</span>
+                                    <span id="inspectorPhone" style="font-weight:700;color:#0F172A;text-align:right;">-</span>
                                 </div>
-                                <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
-                                    <span style="color:#64748B;">Distance from Base:</span>
-                                    <strong id="inspectorDistanceKm" style="color:#1D4ED8;">-</strong>
+                                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid #E2E8F0;">
+                                    <span style="color:#64748B;font-weight:600;">Distance from Base</span>
+                                    <strong id="inspectorDistanceKm" style="color:#1D4ED8;text-align:right;">-</strong>
                                 </div>
-                                <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
-                                    <span style="color:#64748B;">Date / Time:</span>
-                                    <span id="inspectorDateTime" style="color:#475569;">-</span>
+                                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid #E2E8F0;background:#F8FAFC;">
+                                    <span style="color:#64748B;font-weight:600;">Date / Time</span>
+                                    <span id="inspectorDateTime" style="color:#475569;text-align:right;">-</span>
                                 </div>
-                                <div style="border-top:1px solid #E2E8F0;padding-top:6px;margin-top:6px;">
-                                    <div style="color:#64748B;font-size:11px;margin-bottom:2px;">Address:</div>
-                                    <div id="inspectorAddress" style="color:#0F172A;font-weight:600;font-size:12px;line-height:1.35;">-</div>
+                                <div style="padding:10px 12px;">
+                                    <div style="color:#64748B;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.03em;margin-bottom:4px;">Address</div>
+                                    <div id="inspectorAddress" style="color:#0F172A;font-weight:600;font-size:12px;line-height:1.4;">-</div>
                                 </div>
                             </div>
 
                             <!-- Admin Remark Card (If any) -->
-                            <div id="inspectorRemarkBox" style="display:none;background:#FFFBEB;border:1px solid #FCD34D;border-radius:12px;padding:12px;margin-bottom:12px;">
-                                <div style="font-weight:800;font-size:11.5px;color:#92400E;margin-bottom:4px;">💬 Admin Remark:</div>
+                            <div id="inspectorRemarkBox" style="display:none;background:#FFFBEB;border:1px solid #FCD34D;border-radius:2px;padding:10px 12px;margin-bottom:12px;">
+                                <div style="font-weight:800;font-size:11.5px;color:#92400E;margin-bottom:4px;">Admin Remark</div>
                                 <div id="inspectorRemarkText" style="font-size:12px;color:#78350F;line-height:1.4;font-weight:600;">-</div>
                             </div>
 
                             <!-- Action link -->
                             <div style="display:flex;gap:8px;">
-                                <a id="inspectorVisitsLink" href="{{ route('visits.index') }}" class="btn btn-primary btn-sm" style="flex:1;text-align:center;padding:7px 12px;font-size:12px;">
+                                <a id="inspectorVisitsLink" href="{{ route('visits.index') }}" class="btn btn-primary btn-sm" style="flex:1;text-align:center;padding:8px 12px;font-size:12px;border-radius:2px;">
                                     Open in Visits Table &rarr;
                                 </a>
                             </div>
@@ -699,9 +813,9 @@ function initUserVisitsMap() {
             scrollWheelZoom: true,
         }).setView([26.9124, 75.7873], 10);
 
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '&copy; OpenStreetMap contributors',
-            maxZoom: 19,
+        L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+            attribution: '&copy; Google Maps',
+            maxZoom: 20,
         }).addTo(userMapInstance);
     }
 }
@@ -795,65 +909,24 @@ function plotVisitsWithFilter(filter) {
     var hasPolygon = uniquePoints.length >= 3;
 
     if (hasPolygon) {
-        // A. Draw 5-Point Custom Red Polygon
+        // A. Draw Custom Red Polygon
         userMapPolygon = L.polygon(polygonPoints, {
             color: '#DC2626',
-            weight: 2.5,
+            weight: 2.2,
             fillColor: '#EF4444',
-            fillOpacity: 0.18,
-            dashArray: '5, 5'
+            fillOpacity: 0.14
         }).addTo(userMapInstance);
 
-        // B. Center Hub Pin (Main Pin matching Image 4)
-        var mainPinHtml = '<div class="distributor-base-pin" style="background:#0F172A;border:2px solid #FFFFFF;color:#FFF;padding:3px 9px;font-weight:900;border-radius:999px;box-shadow:0 3px 8px rgba(0,0,0,0.35);">📍 Main Pin</div>';
-        var mainIcon = L.divIcon({
-            className: 'user-base-custom-icon',
-            html: mainPinHtml,
-            iconAnchor: [45, 12]
-        });
-        userMapBaseMarker = L.marker([distLat, distLng], { icon: mainIcon }).addTo(userMapInstance);
-        userMapBaseMarker.bindPopup('<strong>' + u.name + ' — Main Hub Pin</strong><br>' + u.territory_name + '<br>Custom ' + uniquePoints.length + '-Point Polygon Territory');
-
-        // C. Radiating Dotted Lines, Distance Badges, and Numbered Vertex Markers (1, 2, 3, 4, 5)
-        var centerLatLng = L.latLng(distLat, distLng);
-        uniquePoints.forEach(function(pt, idx) {
-            var ptLatLng = L.latLng(pt[0], pt[1]);
-            var distKm = (centerLatLng.distanceTo(ptLatLng) / 1000).toFixed(1);
-
-            // 1. Dotted line from Main Pin to Corner
-            var line = L.polyline([[distLat, distLng], pt], {
-                color: '#EF4444',
-                dashArray: '6, 6',
-                weight: 2.2,
-                opacity: 0.90
-            }).addTo(userMapInstance);
-            userMapDottedLines.push(line);
-
-            // 2. Midpoint Distance Badge Pill
-            var midLat = (distLat + pt[0]) / 2;
-            var midLng = (distLng + pt[1]) / 2;
-            var distBadgeHtml = '<div style="background:rgba(15,23,42,0.92);color:#FFFFFF;padding:2px 8px;border-radius:6px;font-size:10px;font-weight:800;border:1px solid rgba(239,68,68,0.7);white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.35);letter-spacing:0.3px;">📏 ' + distKm + ' KM from Main Pin</div>';
-            var distBadgeIcon = L.divIcon({
-                className: 'polygon-dist-pill-icon',
-                html: distBadgeHtml,
-                iconSize: [165, 22],
-                iconAnchor: [82, 11]
-            });
-            var distBadge = L.marker([midLat, midLng], { icon: distBadgeIcon, interactive: false }).addTo(userMapInstance);
-            userMapDistanceBadges.push(distBadge);
-
-            // 3. Numbered Vertex Badge (1, 2, 3, 4, 5)
-            var vertexHtml = '<div style="width:26px;height:26px;border-radius:50%;background:#DC2626;color:#FFF;font-size:11.5px;font-weight:900;display:flex;align-items:center;justify-content:center;border:2.5px solid #FFFFFF;box-shadow:0 3px 8px rgba(0,0,0,0.45);cursor:default;">' + (idx + 1) + '</div>';
-            var vertexIcon = L.divIcon({
-                className: 'polygon-vertex-badge-icon',
-                html: vertexHtml,
-                iconSize: [26, 26],
-                iconAnchor: [13, 13]
-            });
-            var vertexMarker = L.marker(pt, { icon: vertexIcon }).addTo(userMapInstance);
-            vertexMarker.bindPopup('<strong>Boundary Point #' + (idx + 1) + '</strong><br>' + distKm + ' KM from Main Pin');
-            userMapPolygonMarkers.push(vertexMarker);
-        });
+        // B. Clean Center Hub Dot (no cluttering pill/lines)
+        userMapBaseMarker = L.circleMarker([distLat, distLng], {
+            radius: 6,
+            color: '#FFFFFF',
+            weight: 2,
+            fillColor: '#0F172A',
+            fillOpacity: 1
+        }).addTo(userMapInstance);
+        userMapBaseMarker.bindTooltip(u.name + ' (Hub)', { direction: 'top', offset: [0, -6] });
+        userMapBaseMarker.bindPopup('<strong>' + u.name + '</strong><br>' + (u.territory_name || '') + '<br>' + uniquePoints.length + '-Point Territory');
 
         // D. Update Legend to Red Polygon
         var legIcon = document.getElementById('userMapLegendBoundaryIcon');
@@ -971,16 +1044,19 @@ function showVisitInInspector(v) {
     var badge = document.getElementById('inspectorStatusBadge');
     if (v.dot_color === 'green') {
         badge.style.background = '#DCFCE7';
+        badge.style.borderColor = '#86EFAC';
         badge.style.color = '#15803D';
-        badge.innerText = '🟢 Approved Visit';
+        badge.innerText = 'Approved Visit';
     } else if (v.dot_color === 'yellow') {
         badge.style.background = '#FEF3C7';
+        badge.style.borderColor = '#FDE68A';
         badge.style.color = '#B45309';
-        badge.innerText = '🟡 Pending Visit';
+        badge.innerText = 'Pending Visit';
     } else {
         badge.style.background = '#FEE2E2';
+        badge.style.borderColor = '#FECACA';
         badge.style.color = '#B91C1C';
-        badge.innerText = '🔴 Cancelled / Rejected (' + v.status.toUpperCase() + ')';
+        badge.innerText = 'Cancelled / Rejected (' + v.status.toUpperCase() + ')';
     }
 
     document.getElementById('inspectorOwnerName').innerText = v.owner_name;
@@ -1012,18 +1088,30 @@ function showVisitInInspector(v) {
         }
     }
 
-    document.addEventListener('DOMContentLoaded', () => {
-        // Filter Drawer Smooth Toggle
-        const filterToggleBtn = document.getElementById('filterToggleBtn');
-        const filterDrawer = document.getElementById('filterDrawer');
-
-        if (filterToggleBtn && filterDrawer) {
-            filterToggleBtn.addEventListener('click', () => {
-                const isOpen = filterDrawer.classList.toggle('is-open');
-                filterToggleBtn.classList.toggle('is-active', isOpen);
-                filterToggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    function toggleUserFilterPanel(forceState) {
+        const panel = document.getElementById('userFilterPanel');
+        const btn = document.getElementById('filterToggleBtn');
+        if (!panel) return;
+        const isOpen = panel.classList.contains('is-open');
+        const shouldOpen = typeof forceState === 'boolean' ? forceState : !isOpen;
+        if (shouldOpen) {
+            panel.classList.add('is-open');
+            panel.style.maxHeight = (panel.scrollHeight + 280) + 'px';
+        } else {
+            panel.style.maxHeight = panel.scrollHeight + 'px';
+            requestAnimationFrame(() => {
+                panel.classList.remove('is-open');
+                panel.style.maxHeight = '0px';
             });
         }
+        if (btn) {
+            btn.classList.toggle('btn-primary', shouldOpen);
+            btn.classList.toggle('btn-outline', !shouldOpen);
+            btn.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
 
         // Preload / Dynamic 10-Users Loader
         let currentPage = 1;
@@ -1112,6 +1200,71 @@ function showVisitInInspector(v) {
             });
 
             observer.observe(scrollSentinel);
+        }
+
+        // Live Search Autocomplete (Name, RD Code, District, Phone)
+        const searchInput = document.getElementById('userSearchInput');
+        const suggestMenu = document.getElementById('userSearchSuggestions');
+        let searchDebounce = null;
+
+        function escSuggest(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        if (searchInput && suggestMenu) {
+            searchInput.addEventListener('input', function () {
+                const q = searchInput.value.trim();
+                clearTimeout(searchDebounce);
+                if (q.length < 1) {
+                    suggestMenu.style.display = 'none';
+                    suggestMenu.innerHTML = '';
+                    return;
+                }
+
+                searchDebounce = setTimeout(async () => {
+                    try {
+                        const res = await fetch('{{ route("users.index") }}?autocomplete=1&q=' + encodeURIComponent(q), {
+                            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                        });
+                        const data = await res.json();
+                        const items = Array.isArray(data.items) ? data.items : [];
+                        if (items.length === 0) {
+                            suggestMenu.innerHTML = '<div style="padding:10px 12px;font-size:12px;color:#64748B;">No exact match — click Apply Filters for related search.</div>';
+                            suggestMenu.style.display = 'block';
+                            return;
+                        }
+
+                        suggestMenu.innerHTML = items.map((u) => {
+                            const sub = [u.distributor_code, u.phone, u.district || u.city].filter(Boolean).join(' • ');
+                            const pickVal = u.distributor_code || u.name;
+                            return '<div class="filter-autocomplete-item" data-pick="' + escSuggest(pickVal) + '">' +
+                                '<div><div style="font-weight:700;color:#0F172A;">' + escSuggest(u.name) + '</div>' +
+                                (sub ? '<div style="font-size:11px;color:#64748B;">' + escSuggest(sub) + '</div>' : '') +
+                                '</div>' +
+                                '<span style="font-size:11px;font-weight:700;color:#2563EB;">Select</span>' +
+                            '</div>';
+                        }).join('');
+                        suggestMenu.style.display = 'block';
+                    } catch (_) {}
+                }, 200);
+            });
+
+            suggestMenu.addEventListener('click', function (e) {
+                const item = e.target.closest('.filter-autocomplete-item');
+                if (!item) return;
+                searchInput.value = item.getAttribute('data-pick') || '';
+                suggestMenu.style.display = 'none';
+            });
+
+            document.addEventListener('click', function (e) {
+                if (!e.target.closest('#userSearchInput') && !e.target.closest('#userSearchSuggestions')) {
+                    suggestMenu.style.display = 'none';
+                }
+            });
         }
 
         // Action Confirmation Modal Controller
@@ -1257,12 +1410,12 @@ function showVisitInInspector(v) {
 
         const actionConfigs = {
             regenerate: {
-                title: 'Generate Credentials & Access',
-                desc: 'Configure password generation mode below for this distributor. The account will be verified and authorized for mobile access.',
-                warning: 'The existing login password will become invalid once updated.',
+                title: 'Change Password',
+                desc: 'Set a new login password for this distributor.',
+                warning: 'Old password will stop working after update.',
                 iconClass: 'icon-purple',
-                iconSvg: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m21 2-2 2m-1.5 1.5L16 7l-2-2m-4 4 3 3-7 7H2v-4l7-7Z"/></svg>',
-                btnText: 'Confirm & Set Credentials',
+                iconSvg: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+                btnText: 'Update Password',
                 btnClass: 'btn btn-primary btn-sm'
             },
             delete: {
@@ -1407,8 +1560,20 @@ function showVisitInInspector(v) {
             }
         });
 
+        function showUsersToast(msg, isError = false) {
+            if (typeof window.showToast === 'function') {
+                window.showToast(msg, isError ? 'error' : 'success');
+                return;
+            }
+            const t = document.createElement('div');
+            t.style.cssText = 'position:fixed;top:20px;right:20px;z-index:10050;padding:12px 16px;border-radius:2px;font-size:13px;font-weight:600;box-shadow:0 10px 25px rgba(15,23,42,0.22);background:' + (isError ? '#FEF2F2' : '#0F172A') + ';color:' + (isError ? '#991B1B' : '#FFFFFF') + ';border-left:4px solid ' + (isError ? '#DC2626' : '#16A34A') + ';';
+            t.textContent = msg;
+            document.body.appendChild(t);
+            setTimeout(() => t.remove(), 3500);
+        }
+
         if (modalConfirmBtn) {
-            modalConfirmBtn.addEventListener('click', () => {
+            modalConfirmBtn.addEventListener('click', async () => {
                 if (!activeTargetFormId) return;
                 const targetForm = document.getElementById(activeTargetFormId);
                 if (!targetForm) return;
@@ -1429,11 +1594,9 @@ function showVisitInInspector(v) {
                         }
                         passwordToUse = customPass;
                     } else {
-                        // auto-generate mode
                         passwordToUse = previewGeneratedPassword.textContent.trim();
                     }
 
-                    // Inject custom_password hidden input into target form
                     let passInput = targetForm.querySelector('input[name="custom_password"]');
                     if (!passInput) {
                         passInput = document.createElement('input');
@@ -1446,7 +1609,39 @@ function showVisitInInspector(v) {
 
                 modalConfirmBtn.disabled = true;
                 modalConfirmBtn.textContent = 'Processing...';
-                targetForm.submit();
+
+                try {
+                    const res = await fetch(targetForm.action, {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
+                        body: new FormData(targetForm)
+                    });
+                    const data = await res.json();
+                    if (!res.ok) {
+                        showUsersToast(data?.message || 'Action failed.', true);
+                        modalConfirmBtn.disabled = false;
+                        return;
+                    }
+
+                    closeActionModal();
+                    showUsersToast(data?.message || 'Updated successfully.');
+
+                    // Refresh only the filtered table body so active filters stay intact
+                    const pageRes = await fetch(window.location.href, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                    const pageHtml = await pageRes.text();
+                    const doc = new DOMParser().parseFromString(pageHtml, 'text/html');
+                    const newBody = doc.getElementById('userTableBody');
+                    const curBody = document.getElementById('userTableBody');
+                    if (newBody && curBody) {
+                        curBody.innerHTML = newBody.innerHTML;
+                    }
+                } catch (err) {
+                    showUsersToast('Network error while saving.', true);
+                    modalConfirmBtn.disabled = false;
+                }
             });
         }
     });

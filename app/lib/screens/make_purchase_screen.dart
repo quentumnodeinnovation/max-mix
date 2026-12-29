@@ -88,6 +88,7 @@ class _MakePurchaseScreenState extends State<MakePurchaseScreen> {
   final Map<int, Map<String, int>> _selectedSizeRatioSets = {};
   final Map<int, Set<String>> _selectedColors = {};
   final Map<int, List<_PurchaseComboLine>> _comboLines = {};
+  final Map<int, int> _previewColorIndex = {};
   int? _editingPurchaseId;
   bool _submitting = false;
   String? _confirmedPurchaseNo;
@@ -1176,7 +1177,7 @@ class _MakePurchaseScreenState extends State<MakePurchaseScreen> {
                     crossAxisCount: _columns,
                     crossAxisSpacing: 10,
                     mainAxisSpacing: 10,
-                    childAspectRatio: _columns == 1 ? 1.25 : _columns == 2 ? 0.66 : 0.56,
+                    childAspectRatio: _columns == 1 ? 1.05 : _columns == 2 ? 0.54 : 0.46,
                   ),
                   itemCount: 6,
                   itemBuilder: (_, _) => const _PurchaseSkeletonCard(),
@@ -1192,7 +1193,7 @@ class _MakePurchaseScreenState extends State<MakePurchaseScreen> {
                         crossAxisCount: _columns,
                         crossAxisSpacing: 10,
                         mainAxisSpacing: 10,
-                        childAspectRatio: _columns == 1 ? 1.25 : _columns == 2 ? 0.66 : 0.56,
+                        childAspectRatio: _columns == 1 ? 1.05 : _columns == 2 ? 0.54 : 0.46,
                       ),
                       itemCount: totalItems,
                       itemBuilder: (_, i) {
@@ -1258,17 +1259,28 @@ class _MakePurchaseScreenState extends State<MakePurchaseScreen> {
                                         borderRadius: BorderRadius.circular(10),
                                       ),
                                       clipBehavior: Clip.antiAlias,
-                                      child: (item.imageUrl ?? '').isNotEmpty
-                                          ? Image.network(
-                                              item.imageUrl!,
-                                              fit: BoxFit.cover,
-                                              errorBuilder: (_, _, _) => const Center(
-                                                child: Icon(Icons.checkroom_rounded, size: 42, color: Color(0xFF2E5AAC)),
-                                              ),
-                                            )
-                                          : const Center(
-                                              child: Icon(Icons.checkroom_rounded, size: 42, color: Color(0xFF2E5AAC)),
-                                            ),
+                                      child: Builder(
+                                        builder: (_) {
+                                          final pIdx = _previewColorIndex[item.id];
+                                          final selectedUrl = (pIdx != null &&
+                                                  pIdx >= 0 &&
+                                                  pIdx < item.colorVariants.length &&
+                                                  (item.colorVariants[pIdx].imageUrl ?? '').trim().isNotEmpty)
+                                              ? item.colorVariants[pIdx].imageUrl!.trim()
+                                              : (item.imageUrl ?? '').trim();
+                                          return selectedUrl.isNotEmpty
+                                              ? Image.network(
+                                                  selectedUrl,
+                                                  fit: BoxFit.cover,
+                                                  errorBuilder: (_, _, _) => const Center(
+                                                    child: Icon(Icons.checkroom_rounded, size: 42, color: Color(0xFF2E5AAC)),
+                                                  ),
+                                                )
+                                              : const Center(
+                                                  child: Icon(Icons.checkroom_rounded, size: 42, color: Color(0xFF2E5AAC)),
+                                                );
+                                        },
+                                      ),
                                     ),
                                   ],
                                   ),
@@ -1285,7 +1297,42 @@ class _MakePurchaseScreenState extends State<MakePurchaseScreen> {
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(fontSize: isCompact ? 11.5 : 13, fontWeight: FontWeight.w700, color: const Color(0xFF0F172A)),
                                     ),
-                                    const SizedBox(height: 2),
+                                    if (item.colorVariants.isNotEmpty) ...[
+                                      const SizedBox(height: 5),
+                                      Wrap(
+                                        spacing: 5,
+                                        runSpacing: 4,
+                                        children: [
+                                          for (int cIdx = 0; cIdx < math.min(8, item.colorVariants.length); cIdx++)
+                                            GestureDetector(
+                                              onTap: () => setState(() => _previewColorIndex[item.id] = cIdx),
+                                              child: Container(
+                                                padding: const EdgeInsets.all(2),
+                                                decoration: BoxDecoration(
+                                                  shape: BoxShape.circle,
+                                                  border: Border.all(
+                                                    color: (_previewColorIndex[item.id] ?? 0) == cIdx
+                                                        ? const Color(0xFF0F172A)
+                                                        : const Color(0xFFE2E8F0),
+                                                    width: (_previewColorIndex[item.id] ?? 0) == cIdx ? 1.8 : 0.8,
+                                                  ),
+                                                ),
+                                                child: Container(
+                                                  width: isCompact ? 11 : 13,
+                                                  height: isCompact ? 11 : 13,
+                                                  decoration: BoxDecoration(
+                                                    color: item.colorVariants[cIdx].swatchColorValue != null
+                                                        ? Color(item.colorVariants[cIdx].swatchColorValue!)
+                                                        : const Color(0xFF64748B),
+                                                    shape: BoxShape.circle,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ],
+                                    const SizedBox(height: 4),
                                     Text(
                                       '₹${item.wholesalePrice.toStringAsFixed(0)}',
                                       style: TextStyle(fontSize: isCompact ? 10.5 : 12, fontWeight: FontWeight.w800, color: const Color(0xFF1D4ED8)),

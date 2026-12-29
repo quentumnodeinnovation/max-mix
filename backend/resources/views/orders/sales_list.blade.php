@@ -1,8 +1,42 @@
 @extends('layouts.app')
 
 @section('title', 'Distributor Sales List')
-@section('breadcrumb', 'Management / Order / Distributor Sales List')
+@section('breadcrumb', 'Management / Distributor Sale / Distributor Sales List')
 @section('page_title', 'Distributor Sales List')
+
+@push('styles')
+<style>
+.profile-sub-toolbar .btn,
+.main-content .card,
+.main-content .enterprise-table-card,
+.main-content .table-wrap-bordered,
+.main-content .table-action-btn,
+.main-content .btn,
+.main-content input,
+.main-content select,
+.main-content .badge,
+#salesFilterDrawer,
+#salesPoDropdown,
+#salesDistDropdown {
+    border-radius: 2px !important;
+}
+#salesFilterDrawer {
+    position: relative;
+    z-index: 60;
+}
+#salesPoDropdown,
+#salesDistDropdown {
+    min-width: 280px;
+    width: max(100%, 280px);
+    max-width: min(380px, 90vw);
+    overflow-x: hidden;
+}
+.main-content .enterprise-table-card {
+    position: relative;
+    z-index: 1;
+}
+</style>
+@endpush
 
 @section('sub_header')
     <section class="profile-sub-toolbar" aria-label="Distributor Sales Toolbar">
@@ -48,7 +82,7 @@
                             oninput="onSalesPoInput()"
                         >
                         <div id="salesPoDropdown"
-                             style="display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:65;background:#fff;border:1px solid #CBD5E1;border-radius:12px;box-shadow:0 16px 36px -8px rgba(15,23,42,0.18);max-height:220px;overflow-y:auto;"></div>
+                             style="display:none;position:absolute;left:0;top:calc(100% + 4px);z-index:1200;background:#fff;border:1px solid #CBD5E1;border-radius:2px;box-shadow:0 12px 28px rgba(15,23,42,0.16);max-height:240px;overflow-y:auto;"></div>
                     </div>
 
                     <!-- 2. Distributor Live Search Dropdown -->
@@ -74,10 +108,10 @@
                                     id="salesDistClearBtn"
                                     onclick="clearSalesDist()"
                                     title="All Distributors"
-                                    style="display:{{ $selectedDistLabel ? 'block' : 'none' }};position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:#E2E8F0;color:#475569;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:12px;line-height:1;">&times;</button>
+                                    style="display:{{ $selectedDistLabel ? 'block' : 'none' }};position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:#E2E8F0;color:#475569;width:20px;height:20px;border-radius:2px;cursor:pointer;font-size:12px;line-height:1;">&times;</button>
                         </div>
                         <div id="salesDistDropdown"
-                             style="display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;background:#fff;border:1px solid #CBD5E1;border-radius:12px;box-shadow:0 16px 36px -8px rgba(15,23,42,0.18);max-height:220px;overflow-y:auto;"></div>
+                             style="display:none;position:absolute;left:0;top:calc(100% + 4px);z-index:1200;background:#fff;border:1px solid #CBD5E1;border-radius:2px;box-shadow:0 12px 28px rgba(15,23,42,0.16);max-height:240px;overflow-y:auto;"></div>
                     </div>
 
                     <!-- 3. Date Range -->
@@ -113,20 +147,20 @@
 <div style="display:flex;flex-direction:column;gap:20px;">
 
     <!-- Sales Summary KPIs (Delivered Only, Dynamic with Filters) -->
-    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(170px, 1fr));gap:14px;">
-        <div class="card" style="background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:15px;">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(170px, 1fr));gap:12px;">
+        <div class="card" style="background:#fff;border:1px solid #CBD5E1;border-radius:2px;padding:14px;">
             <div style="font-size:12px;color:#64748B;font-weight:600;">Total Sales Order</div>
             <div style="font-size:22px;font-weight:800;color:#0F172A;margin-top:4px;">{{ number_format($stats['total_sales']) }}</div>
         </div>
-        <div class="card" style="background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:15px;">
+        <div class="card" style="background:#fff;border:1px solid #CBD5E1;border-radius:2px;padding:14px;">
             <div style="font-size:12px;color:#64748B;font-weight:600;">Total Sales Revenue</div>
             <div style="font-size:22px;font-weight:800;color:#1D4ED8;margin-top:4px;">₹{{ number_format($stats['total_revenue'], 0) }}</div>
         </div>
-        <div class="card" style="background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:15px;">
+        <div class="card" style="background:#fff;border:1px solid #CBD5E1;border-radius:2px;padding:14px;">
             <div style="font-size:12px;color:#64748B;font-weight:600;">Total Qty</div>
             <div style="font-size:22px;font-weight:800;color:#0F172A;margin-top:4px;">{{ number_format($stats['total_pieces']) }} pcs</div>
         </div>
-        <div class="card" style="background:#ECFDF5;border:1px solid #A7F3D0;border-radius:12px;padding:15px;">
+        <div class="card" style="background:#ECFDF5;border:1px solid #86EFAC;border-radius:2px;padding:14px;">
             <div style="font-size:12px;color:#047857;font-weight:600;">Profit</div>
             <div style="font-size:22px;font-weight:800;color:#065F46;margin-top:4px;">₹{{ number_format($stats['total_profit'], 0) }}</div>
         </div>

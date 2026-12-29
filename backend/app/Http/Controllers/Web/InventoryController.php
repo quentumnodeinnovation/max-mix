@@ -20,9 +20,41 @@ class InventoryController extends Controller
 {
     public function index(Request $request): View|JsonResponse
     {
+        if ($request->boolean('product_autocomplete')) {
+            $qTerm = trim((string) $request->query('q', ''));
+            $items = ClothingItem::query()
+                ->when($qTerm !== '', function ($q) use ($qTerm) {
+                    $q->where(function ($sub) use ($qTerm) {
+                        $sub->where('name', 'like', "%{$qTerm}%")
+                            ->orWhere('sku', 'like', "%{$qTerm}%")
+                            ->orWhere('category', 'like', "%{$qTerm}%")
+                            ->orWhere('fabric', 'like', "%{$qTerm}%")
+                            ->orWhere('style', 'like', "%{$qTerm}%");
+                    });
+                })
+                ->latest('id')
+                ->limit(10)
+                ->get(['id', 'name', 'sku', 'category', 'is_active'])
+                ->map(fn (ClothingItem $item) => [
+                    'id' => $item->id,
+                    'name' => $item->name,
+                    'sku' => $item->sku ?? '',
+                    'category' => $item->category ?? '',
+                    'status' => $item->is_active ? 'Active' : 'Draft',
+                ]);
+
+            return response()->json(['items' => $items]);
+        }
+
         $search = trim((string) $request->query('search', ''));
         $category = trim((string) $request->query('category', ''));
+        $fabric = trim((string) $request->query('fabric', ''));
+        $style = trim((string) $request->query('style', ''));
+        $fit = trim((string) $request->query('fit', ''));
+        $status = strtolower(trim((string) $request->query('status', '')));
         $stockType = strtolower(trim((string) $request->query('stock_type', '')));
+        $fromDate = trim((string) $request->query('from_date', ''));
+        $toDate = trim((string) $request->query('to_date', ''));
         $distributorId = $request->query('distributor_id');
 
         $productsQuery = ClothingItem::with(['distributorStocks.distributor:id,name,distributor_code'])
@@ -32,8 +64,34 @@ class InventoryController extends Controller
             $productsQuery->where('category', $category);
         }
 
+        if ($fabric !== '') {
+            $productsQuery->where('fabric', $fabric);
+        }
+
+        if ($style !== '') {
+            $productsQuery->where('style', $style);
+        }
+
+        if ($fit !== '') {
+            $productsQuery->where('fit', $fit);
+        }
+
+        if ($status === 'active') {
+            $productsQuery->where('is_active', true);
+        } elseif ($status === 'draft') {
+            $productsQuery->where('is_active', false);
+        }
+
         if (in_array($stockType, ['ready', 'forward'], true)) {
             $productsQuery->where('stock_type', $stockType);
+        }
+
+        if ($fromDate !== '') {
+            $productsQuery->whereDate('created_at', '>=', $fromDate);
+        }
+
+        if ($toDate !== '') {
+            $productsQuery->whereDate('created_at', '<=', $toDate);
         }
 
         if ($search !== '') {
@@ -41,7 +99,8 @@ class InventoryController extends Controller
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('sku', 'like', "%{$search}%")
                     ->orWhere('category', 'like', "%{$search}%")
-                    ->orWhere('fabric', 'like', "%{$search}%");
+                    ->orWhere('fabric', 'like', "%{$search}%")
+                    ->orWhere('style', 'like', "%{$search}%");
             });
         }
 
@@ -56,18 +115,39 @@ class InventoryController extends Controller
             ]);
         }
 
-        $categories = ClothingItem::distinct()->orderBy('category')->pluck('category');
+        $categories = \App\Models\ProductCategory::orderBy('name')->pluck('name')
+            ->merge(ClothingItem::whereNotNull('category')->distinct()->pluck('category'))
+            ->filter()->unique()->sort()->values();
+        $fabrics = \App\Models\ProductFabric::orderBy('name')->pluck('name')
+            ->merge(ClothingItem::whereNotNull('fabric')->distinct()->pluck('fabric'))
+            ->filter()->unique()->sort()->values();
+        $styles = \App\Models\ProductStyle::orderBy('name')->pluck('name')
+            ->merge(ClothingItem::whereNotNull('style')->distinct()->pluck('style'))
+            ->filter()->unique()->sort()->values();
+        $fits = \App\Models\ProductFit::orderBy('name')->pluck('name')
+            ->merge(ClothingItem::whereNotNull('fit')->distinct()->pluck('fit'))
+            ->filter()->unique()->sort()->values();
+
         $allProducts = ClothingItem::orderBy('name')->get();
         $distributors = User::where('role', 'distributor')->orderBy('name')->get(['id', 'name', 'distributor_code', 'territory_name']);
 
         return view('inventory.index', compact(
             'products',
             'categories',
+            'fabrics',
+            'styles',
+            'fits',
             'allProducts',
             'distributors',
             'search',
             'category',
+            'fabric',
+            'style',
+            'fit',
+            'status',
             'stockType',
+            'fromDate',
+            'toDate',
             'distributorId'
         ));
     }
@@ -82,6 +162,109 @@ class InventoryController extends Controller
             'fabrics' => ClothingItem::whereNotNull('fabric')->distinct()->orderBy('fabric')->pluck('fabric')->filter()->values()->all(),
             'fits' => ClothingItem::whereNotNull('fit')->distinct()->orderBy('fit')->pluck('fit')->filter()->values()->all(),
         ];
+    }
+
+    public function productHistory(ClothingItem $item): JsonResponse
+    {
+        $purchaseItems = \App\Models\DistributorPurchaseItem::with([
+            'purchase.distributor:id,name,distributor_code,city',
+        ])
+            ->where('clothing_item_id', $item->id)
+            ->orderByDesc('id')
+            ->get();
+
+        $itemNameLower = strtolower(trim((string) $item->name));
+        $entries = [];
+        $distMap = [];
+        $totalDispatched = 0;
+
+        foreach ($purchaseItems as $pi) {
+            $po = $pi->purchase;
+            if (! $po) {
+                continue;
+            }
+            $dist = $po->distributor;
+            $distId = (int) ($dist?->id ?? 0);
+            $distName = $dist?->name ?? 'Unknown Distributor';
+            $distCode = $dist?->distributor_code ?? '';
+            $qty = (int) $pi->quantity;
+            $st = strtolower((string) $po->status);
+
+            if ($st !== 'cancelled') {
+                $totalDispatched += $qty;
+                if (! isset($distMap[$distId])) {
+                    $distMap[$distId] = [
+                        'name' => $distName,
+                        'code' => $distCode,
+                        'total_qty' => 0,
+                        'orders_count' => 0,
+                    ];
+                }
+                $distMap[$distId]['total_qty'] += $qty;
+                $distMap[$distId]['orders_count'] += 1;
+            }
+
+            $breakdowns = [];
+            $rawNotes = (string) ($po->notes ?? '');
+            if ($rawNotes !== '' && str_contains($rawNotes, '[Combo & Size Breakdown]')) {
+                $parts = explode('[Combo & Size Breakdown]', $rawNotes, 2);
+                foreach (preg_split('/\r\n|\r|\n/', trim($parts[1] ?? '')) as $ln) {
+                    $t = trim(ltrim(trim($ln), '•'));
+                    if ($t !== '' && $itemNameLower !== '' && str_starts_with(strtolower($t), $itemNameLower . ' |')) {
+                        $segs = array_values(array_filter(array_map('trim', explode('|', $t))));
+                        $breakdowns[] = count($segs) > 1 ? implode(' • ', array_slice($segs, 1)) : $t;
+                    }
+                }
+            }
+
+            $entries[] = [
+                'purchase_id' => $po->id,
+                'purchase_number' => $po->purchase_number,
+                'status' => strtoupper($st),
+                'status_key' => $st,
+                'date' => $po->created_at?->format('d M Y, h:i A') ?? '—',
+                'distributor_name' => $distName,
+                'distributor_code' => $distCode,
+                'qty' => $qty,
+                'unit_price' => (float) $pi->unit_price,
+                'line_total' => (float) $pi->line_total,
+                'breakdowns' => $breakdowns,
+            ];
+        }
+
+        return response()->json([
+            'product' => [
+                'id' => $item->id,
+                'name' => $item->name,
+                'sku' => $item->sku ?? '',
+                'factory_stock' => (int) ($item->factory_stock ?? 0),
+                'image_url' => $item->image_url ?? '',
+                'created_at' => $item->created_at?->format('d M Y, h:i A') ?? '—',
+                'updated_at' => $item->updated_at?->format('d M Y, h:i A') ?? '—',
+                'wholesale_price' => (float) ($item->wholesale_price ?? 0),
+                'is_active' => (bool) $item->is_active,
+            ],
+            'total_dispatched_pcs' => $totalDispatched,
+            'distributor_count' => count($distMap),
+            'distributor_summary' => array_values($distMap),
+            'entries' => $entries,
+        ]);
+    }
+
+    public function toggleProductStatus(Request $request, ClothingItem $item): JsonResponse
+    {
+        $isActive = $request->has('is_active')
+            ? $request->boolean('is_active')
+            : ! $item->is_active;
+
+        $item->update(['is_active' => $isActive]);
+
+        return response()->json([
+            'success' => true,
+            'is_active' => (bool) $item->is_active,
+            'status_label' => $item->is_active ? 'Active' : 'Draft',
+            'message' => $item->name . ' set to ' . ($item->is_active ? 'Active (visible in app).' : 'Draft (hidden from app).'),
+        ]);
     }
 
     public function create(): View

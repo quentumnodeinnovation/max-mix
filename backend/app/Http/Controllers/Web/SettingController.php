@@ -17,9 +17,14 @@ class SettingController extends Controller
     /**
      * Display the System Settings & Plugins dashboard.
      */
-    public function index(): View
+    public function index(Request $request): View
     {
         $this->authorizeAdmin();
+
+        $section = strtolower(trim((string) $request->query('section', 'google')));
+        if (! in_array($section, ['google', 'rules'], true)) {
+            $section = 'google';
+        }
 
         $googleKey = AppSetting::get('google_maps_api_key', '');
         $googlePlacesEnabled = AppSetting::getBool('google_places_enabled', true);
@@ -27,6 +32,7 @@ class SettingController extends Controller
         $brandName = AppSetting::get('brand_name', 'REDYON');
 
         return view('settings.index', compact(
+            'section',
             'googleKey',
             'googlePlacesEnabled',
             'minAgentDistance',
@@ -41,6 +47,32 @@ class SettingController extends Controller
     {
         $this->authorizeAdmin();
 
+        $section = strtolower(trim((string) $request->input('section', 'all')));
+
+        if ($section === 'google') {
+            $validated = $request->validate([
+                'google_maps_api_key' => 'nullable|string|max:120',
+                'google_places_enabled' => 'nullable',
+            ]);
+            AppSetting::setValue('google_maps_api_key', trim($validated['google_maps_api_key'] ?? ''), 'Google Places API (New) key for live shop suggestions');
+            AppSetting::setValue('google_places_enabled', $request->has('google_places_enabled') ? '1' : '0', 'Enable or disable live Google Places suggestions');
+
+            return redirect()->route('settings.index', ['section' => 'google'])
+                ->with('success', 'Google API settings updated successfully.');
+        }
+
+        if ($section === 'rules') {
+            $validated = $request->validate([
+                'agent_min_distance_m' => 'required|integer|min:50|max:50000',
+                'brand_name' => 'required|string|max:60',
+            ]);
+            AppSetting::setValue('agent_min_distance_m', (string) $validated['agent_min_distance_m'], 'Minimum distance in meters between retail agents');
+            AppSetting::setValue('brand_name', trim($validated['brand_name']), 'Primary clothing brand name');
+
+            return redirect()->route('settings.index', ['section' => 'rules'])
+                ->with('success', 'Radius & operational rules updated successfully.');
+        }
+
         $validated = $request->validate([
             'google_maps_api_key' => 'nullable|string|max:120',
             'google_places_enabled' => 'nullable',
@@ -48,17 +80,13 @@ class SettingController extends Controller
             'brand_name' => 'required|string|max:60',
         ]);
 
-        $key = trim($validated['google_maps_api_key'] ?? '');
-        AppSetting::setValue('google_maps_api_key', $key, 'Google Places API (New) key for live shop suggestions');
-
-        $enabled = $request->has('google_places_enabled') ? '1' : '0';
-        AppSetting::setValue('google_places_enabled', $enabled, 'Enable or disable live Google Places suggestions');
-
+        AppSetting::setValue('google_maps_api_key', trim($validated['google_maps_api_key'] ?? ''), 'Google Places API (New) key for live shop suggestions');
+        AppSetting::setValue('google_places_enabled', $request->has('google_places_enabled') ? '1' : '0', 'Enable or disable live Google Places suggestions');
         AppSetting::setValue('agent_min_distance_m', (string) $validated['agent_min_distance_m'], 'Minimum distance in meters between retail agents');
         AppSetting::setValue('brand_name', trim($validated['brand_name']), 'Primary clothing brand name');
 
         return redirect()->route('settings.index')
-            ->with('status', '✓ System Settings & Map Suggestions Plugin updated successfully!');
+            ->with('success', 'System Settings & Map Suggestions Plugin updated successfully.');
     }
 
     /**

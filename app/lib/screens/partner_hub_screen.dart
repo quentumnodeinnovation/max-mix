@@ -1127,7 +1127,17 @@ class _SeeYourFamilyScreenState extends State<_SeeYourFamilyScreen> {
                                   bounds: LatLngBounds.fromPoints(polygonPoints),
                                   padding: const EdgeInsets.all(28),
                                 )
-                              : null,
+                              : (hubLat != null && hubLng != null && hubRadiusKm > 0)
+                                  ? CameraFit.bounds(
+                                      bounds: LatLngBounds.fromPoints([
+                                        const Distance().offset(LatLng(hubLat, hubLng), hubRadiusKm * 1000.0, 0),
+                                        const Distance().offset(LatLng(hubLat, hubLng), hubRadiusKm * 1000.0, 90),
+                                        const Distance().offset(LatLng(hubLat, hubLng), hubRadiusKm * 1000.0, 180),
+                                        const Distance().offset(LatLng(hubLat, hubLng), hubRadiusKm * 1000.0, 270),
+                                      ]),
+                                      padding: const EdgeInsets.all(28),
+                                    )
+                                  : null,
                           onTap: (_, _) => setState(() => _selectedPartner = null),
                         ),
                         children: [
@@ -3247,6 +3257,24 @@ class _PartnerFeedbackScreenState extends State<_PartnerFeedbackScreen> {
                                                 ),
                                               ],
                                             ),
+                                            if (f.adminReply != null && f.adminReply!.trim().isNotEmpty)
+                                              TableRow(
+                                                children: [
+                                                  Container(
+                                                    color: const Color(0xFFF0FDF4),
+                                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                                    child: const Text('Reply', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF15803D))),
+                                                  ),
+                                                  Container(
+                                                    color: const Color(0xFFF0FDF4),
+                                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                                    child: Text(
+                                                      f.adminReply!.trim(),
+                                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF166534), height: 1.3),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
                                           ],
                                         ),
                                       ),

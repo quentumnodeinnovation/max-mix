@@ -1,6 +1,163 @@
 @push('styles')
-<link rel="stylesheet" href="{{ asset('vendor/leaflet/leaflet.css') }}">
+@php
+    $googleMapsApiKey = config('services.google.maps_api_key') ?: env('GOOGLE_MAPS_API_KEY');
+@endphp
 <style>
+/* Sharp 2px border-radius & Sleek Horizontal Line Stepper */
+.profile-sub-toolbar .btn,
+.main-content .card,
+.main-content .wizard-stepper-card,
+.main-content .draft-alert-banner,
+.main-content .form-control,
+.main-content .btn,
+.main-content input,
+.main-content select,
+.main-content textarea,
+.main-content .upload-dropzone,
+.main-content .kyc-doc-card,
+.main-content .summary-card {
+    border-radius: 2px !important;
+}
+.main-content .profile-layout-grid {
+    display: block !important;
+    grid-template-columns: 1fr !important;
+    width: 100% !important;
+}
+.main-content .profile-main-stack {
+    width: 100% !important;
+    max-width: 100% !important;
+}
+.main-content .clean-form-card {
+    border-radius: 2px !important;
+    overflow: visible !important;
+}
+.main-content .clean-form-body {
+    overflow: visible !important;
+}
+.shop-autocomplete-dropdown {
+    position: absolute !important;
+    top: calc(100% + 4px) !important;
+    left: 0 !important;
+    right: 0 !important;
+    z-index: 2500 !important;
+    background: #FFFFFF !important;
+    border: 1px solid #CBD5E1 !important;
+    border-radius: 2px !important;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18) !important;
+    max-height: 240px !important;
+    overflow-y: auto !important;
+}
+.main-content .form-control.auth-input,
+.main-content select.form-control {
+    padding-left: 12px !important;
+}
+.step2-map-card.step2-map-expanded {
+    position: fixed !important;
+    inset: 16px !important;
+    z-index: 9999 !important;
+    margin: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35) !important;
+    border-radius: 2px !important;
+}
+.step2-map-card.step2-map-expanded .clean-form-body {
+    flex: 1 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow-y: auto !important;
+}
+.step2-map-card.step2-map-expanded #distributorMap {
+    flex: 1 !important;
+    height: auto !important;
+    min-height: 440px !important;
+}
+.main-content .wizard-stepper-card {
+    padding: 14px 28px !important;
+    margin-bottom: 14px !important;
+    border: 1px solid #E2E8F0 !important;
+    background: #FFFFFF !important;
+}
+.main-content .wizard-stepper-nav {
+    display: flex !important;
+    align-items: flex-start !important;
+    justify-content: space-between !important;
+    gap: 0 !important;
+    width: 100% !important;
+}
+.main-content .wizard-step-item {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    gap: 6px !important;
+    flex: 0 0 auto !important;
+    min-width: 90px;
+}
+.main-content .wizard-step-node {
+    width: 24px !important;
+    height: 24px !important;
+    border-radius: 50% !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    border: 2px solid #CBD5E1 !important;
+    background: #FFFFFF !important;
+    color: #64748B !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    transition: all 0.2s ease !important;
+}
+.main-content .wizard-step-item.active .wizard-step-node {
+    border-color: #5B46F6 !important;
+    background: #5B46F6 !important;
+    color: #FFFFFF !important;
+    box-shadow: 0 0 0 3px rgba(91, 70, 246, 0.16) !important;
+}
+.main-content .wizard-step-item.completed .wizard-step-node {
+    border-color: #5B46F6 !important;
+    background: #5B46F6 !important;
+    color: #FFFFFF !important;
+}
+.main-content .wizard-step-content {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    text-align: center !important;
+}
+.main-content .wizard-step-label {
+    display: none !important;
+}
+.main-content .wizard-step-title {
+    font-size: 11.5px !important;
+    font-weight: 600 !important;
+    color: #94A3B8 !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+}
+.main-content .wizard-step-item.active .wizard-step-title {
+    color: #5B46F6 !important;
+    font-weight: 700 !important;
+}
+.main-content .wizard-step-item.completed .wizard-step-title {
+    color: #475569 !important;
+}
+.main-content .wizard-step-divider {
+    flex: 1 !important;
+    height: 2px !important;
+    min-height: 2px !important;
+    background: #E2E8F0 !important;
+    margin: 11px 6px 0 !important;
+    border-radius: 0 !important;
+}
+.main-content .wizard-step-divider.completed,
+.main-content .wizard-step-divider.filled {
+    background: #5B46F6 !important;
+}
+
 /* Custom Radius Drag Knob on Map */
 .custom-radius-handle {
     background: transparent;
@@ -111,8 +268,14 @@
 <div class="profile-layout-grid">
     <!-- Left Column: Multi-Step Wizard Content -->
     <div class="profile-main-stack">
-        <!-- 4-Step Stepper Header Navigation -->
+        <!-- 5-Step Stepper Header Navigation + Clear Button -->
         <div class="wizard-stepper-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px 0;">
+                <span style="font-size:11.5px;font-weight:700;color:#64748B;">Application Steps</span>
+                <button type="button" onclick="clearEntireFormDraft()" class="btn btn-outline btn-xs" style="color:#DC2626;border-color:#FECACA;background:#FEF2F2;font-weight:700;padding:4px 10px;border-radius:8px;">
+                    🗑️ Clear
+                </button>
+            </div>
             <div class="wizard-stepper-nav" id="wizardStepperNav">
                 <!-- Step 1 Nav -->
                 <button type="button" class="wizard-step-item active" data-step-target="1" id="stepNavItem1" onclick="navigateToStep(1)">
@@ -149,128 +312,141 @@
                     <div class="wizard-step-node" id="stepNavNode4">4</div>
                     <div class="wizard-step-content">
                         <span class="wizard-step-label">Step 4</span>
-                        <span class="wizard-step-title">Security &amp; Review</span>
+                        <span class="wizard-step-title">Security</span>
+                    </div>
+                </button>
+                <div class="wizard-step-divider" id="stepNavDivider4"></div>
+
+                <!-- Step 5 Nav -->
+                <button type="button" class="wizard-step-item" data-step-target="5" id="stepNavItem5" onclick="navigateToStep(5)">
+                    <div class="wizard-step-node" id="stepNavNode5">5</div>
+                    <div class="wizard-step-content">
+                        <span class="wizard-step-label">Step 5</span>
+                        <span class="wizard-step-title">Review</span>
                     </div>
                 </button>
             </div>
         </div>
 
         <!-- =========================================================================
-             STEP 1: Personal Details
+             STEP 1: Personal Details (8-4 Grid: Personal Info 8, Photo 4)
              ========================================================================= -->
         <div class="wizard-panel active" id="stepPanel1">
-            <!-- Profile Photo Card -->
-            <div class="clean-form-card" style="margin-bottom:20px;">
-                <div class="clean-form-header">
-                    <h2>Profile Photo</h2>
-                    <span class="preview-live-badge" style="background:#F1F5F9;color:#475569;">Optional</span>
-                </div>
-                <div class="clean-form-body">
-                    <div class="clean-avatar-row">
-                        <div class="clean-avatar-frame" id="avatarFrameWrap" title="Click to upload photo">
-                            <img
-                                id="avatarPreviewImg"
-                                src="{{ $user->avatarUrl() ?: '' }}"
-                                alt="{{ $user->name ?: 'User' }}"
-                                class="clean-avatar-img"
-                                style="{{ $user->avatarUrl() ? '' : 'display:none;' }}"
-                            >
-                            <div id="dummyPhotoContainer" class="clean-avatar-dummy" style="{{ $user->avatarUrl() ? 'display:none;' : '' }}">
-                                <span id="dummyInitials">{{ $user->exists ? $user->initials() : 'RD' }}</span>
+            <div style="display:grid;grid-template-columns:minmax(0, 8fr) minmax(250px, 4fr);gap:16px;align-items:start;">
+                <!-- Left 8 Cols: Personal Details Card -->
+                <div class="clean-form-card">
+                    <div class="clean-form-header">
+                        <h2>Personal Information</h2>
+                        <span class="preview-live-badge" style="background:#FEF2F2;color:#DC2626;border-color:#FCA5A5;">Step 1 of 4</span>
+                    </div>
+                    <div class="clean-form-body">
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label for="name" class="form-label">Full Name <span class="required-star">*</span></label>
+                                <input id="name" type="text" name="name" class="form-control auth-input @error('name') is-invalid @enderror" value="{{ old('name', $user->name) }}" required placeholder="e.g. Ramesh Kumar">
+                                @error('name') <span class="field-error">{{ $message }}</span> @enderror
+                            </div>
+
+                            <div class="form-group">
+                                <label for="email" class="form-label">Email Address <span class="required-star">*</span></label>
+                                <input id="email" type="email" name="email" class="form-control auth-input @error('email') is-invalid @enderror" value="{{ old('email', $user->email) }}" required placeholder="ramesh@example.com">
+                                @error('email') <span class="field-error">{{ $message }}</span> @enderror
+                            </div>
+
+                            <div class="form-group">
+                                <label for="phone" class="form-label">Phone / Mobile Number</label>
+                                <input id="phone" type="text" name="phone" class="form-control auth-input @error('phone') is-invalid @enderror" value="{{ old('phone', $user->phone) }}" placeholder="+91 9876543210">
+                                @error('phone') <span class="field-error">{{ $message }}</span> @enderror
+                            </div>
+
+                            <div class="form-group">
+                                <label for="role" class="form-label">System Role <span class="required-star">*</span></label>
+                                <select id="role" name="role" class="form-control auth-input" {{ ($isSelf ?? false) ? 'disabled' : '' }}>
+                                    @foreach ([
+                                        'distributor' => 'Distributor (Field App)',
+                                        'admin' => 'Admin (Full Control)',
+                                        'staff' => 'Staff (Support / Ops)',
+                                        'customer' => 'Customer / Partner',
+                                    ] as $value => $label)
+                                        <option value="{{ $value }}" {{ old('role', $user->role ?? 'distributor') === $value ? 'selected' : '' }}>
+                                            {{ $label }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                @if ($isSelf ?? false)
+                                    <input type="hidden" name="role" value="{{ $user->role }}">
+                                @endif
+                                @error('role') <span class="field-error">{{ $message }}</span> @enderror
+                            </div>
+
+                            <div class="form-group">
+                                <label for="distributor_code" class="form-label">Distributor Code / Login ID</label>
+                                <input id="distributor_code" type="text" name="distributor_code" class="form-control auth-input font-mono @error('distributor_code') is-invalid @enderror" value="{{ old('distributor_code', $user->distributor_code) }}" placeholder="Leave blank to auto-generate (e.g. RD-AREA-01)">
+                                @error('distributor_code') <span class="field-error">{{ $message }}</span> @enderror
                             </div>
                         </div>
+                    </div>
+                </div>
 
-                        <div class="clean-avatar-actions">
-                            <div class="clean-avatar-btn-row">
-                                <button type="button" class="btn btn-outline btn-sm" id="triggerUploadBtn">
-                                    Upload Photo
-                                </button>
-                                <button
-                                    type="button"
-                                    class="btn btn-ghost btn-sm"
-                                    id="removeAvatarBtn"
-                                    style="{{ $user->avatarUrl() ? 'color:#DC2626;' : 'display:none;color:#DC2626;' }}"
+                <!-- Right 4 Cols: Profile Photo Card -->
+                <div class="clean-form-card">
+                    <div class="clean-form-header">
+                        <h2>Profile Photo</h2>
+                        <span class="preview-live-badge" style="background:#F1F5F9;color:#475569;">Optional</span>
+                    </div>
+                    <div class="clean-form-body" style="display:flex;flex-direction:column;align-items:center;text-align:center;padding:24px 16px;">
+                        <div style="position:relative;width:96px;height:96px;margin-bottom:14px;">
+                            <div class="clean-avatar-frame" id="avatarFrameWrap" title="Click to upload photo" style="width:96px;height:96px;border-radius:50%;border:2px solid #CBD5E1;background:#F1F5F9;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;">
+                                <img
+                                    id="avatarPreviewImg"
+                                    src="{{ $user->avatarUrl() ?: '' }}"
+                                    alt="{{ $user->name ?: 'User' }}"
+                                    class="clean-avatar-img"
+                                    style="{{ $user->avatarUrl() ? 'width:100%;height:100%;object-fit:cover;' : 'display:none;width:100%;height:100%;object-fit:cover;' }}"
                                 >
-                                    Remove
-                                </button>
+                                <div id="dummyPhotoContainer" style="{{ $user->avatarUrl() ? 'display:none;' : 'display:flex;align-items:center;justify-content:center;width:100%;height:100%;color:#64748B;' }}">
+                                    <svg width="42" height="42" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                        <path d="M12 12c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm0 2c-3.33 0-10 1.67-10 5v3h20v-3c0-3.33-6.67-5-10-5z"/>
+                                    </svg>
+                                </div>
                             </div>
-                            <p class="clean-avatar-hint">JPG, PNG, WebP or GIF up to 2MB.</p>
-                            <div id="avatarFileName" class="profile-upload-filename" style="display:none;font-size:11.5px;color:#0F172A;font-weight:600;"></div>
-                            @error('avatar') <span class="field-error">{{ $message }}</span> @enderror
+                            <button type="button"
+                                    id="removeAvatarBtn"
+                                    title="Remove Photo"
+                                    aria-label="Remove Photo"
+                                    style="{{ $user->avatarUrl() ? 'display:flex;' : 'display:none;' }}position:absolute;top:0;right:0;width:24px;height:24px;border-radius:50% !important;background:#DC2626;color:#FFFFFF;border:2px solid #FFFFFF;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 6px rgba(15,23,42,0.25);font-size:14px;font-weight:800;line-height:1;">
+                                &times;
+                            </button>
+                            <button type="button"
+                                    id="triggerUploadBtn"
+                                    title="Upload / Change Photo"
+                                    aria-label="Upload Photo"
+                                    style="position:absolute;bottom:0;right:0;width:30px;height:30px;border-radius:50% !important;background:#2563EB;color:#FFFFFF;border:2px solid #FFFFFF;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 6px rgba(15,23,42,0.25);">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>
+                                </svg>
+                            </button>
+                        </div>
+
+                        <div style="font-size:13px;font-weight:700;color:#0F172A;">Upload Profile Image</div>
+                        <div style="font-size:11.5px;color:#64748B;margin-top:3px;">Click the pencil icon to select PNG, JPG, or WebP (max 2MB)</div>
+                        @error('avatar') <span class="field-error">{{ $message }}</span> @enderror
+                    </div>
+
+                    <!-- Step 1 Actions inside Profile Photo Card -->
+                    <div style="padding:12px 16px;background:#F8FAFC;border-top:1px solid #E2E8F0;display:flex;flex-direction:column;gap:8px;">
+                        <button type="button" class="btn btn-primary" onclick="proceedToStep(2)" style="width:100%;justify-content:center;">
+                            Next: Location &amp; Coverage &rarr;
+                        </button>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                            <a href="{{ route('users.index') }}" class="btn btn-outline btn-sm" style="justify-content:center;">
+                                Cancel
+                            </a>
+                            <button type="button" class="btn btn-outline btn-sm" onclick="triggerManualDraftSave()" style="justify-content:center;">
+                                Save Draft
+                            </button>
                         </div>
                     </div>
-                </div>
-            </div>
-
-            <!-- Personal Details Card -->
-            <div class="clean-form-card">
-                <div class="clean-form-header">
-                    <h2>Personal Information</h2>
-                    <span class="preview-live-badge" style="background:#FEF2F2;color:#DC2626;border-color:#FCA5A5;">Step 1 of 4</span>
-                </div>
-                <div class="clean-form-body">
-                    <div class="form-grid">
-                        <div class="form-group">
-                            <label for="name" class="form-label">Full Name <span class="required-star">*</span></label>
-                            <input id="name" type="text" name="name" class="form-control auth-input @error('name') is-invalid @enderror" value="{{ old('name', $user->name) }}" required placeholder="e.g. Ramesh Kumar">
-                            @error('name') <span class="field-error">{{ $message }}</span> @enderror
-                        </div>
-
-                        <div class="form-group">
-                            <label for="email" class="form-label">Email Address <span class="required-star">*</span></label>
-                            <input id="email" type="email" name="email" class="form-control auth-input @error('email') is-invalid @enderror" value="{{ old('email', $user->email) }}" required placeholder="ramesh@example.com">
-                            @error('email') <span class="field-error">{{ $message }}</span> @enderror
-                        </div>
-
-                        <div class="form-group">
-                            <label for="phone" class="form-label">Phone / Mobile Number</label>
-                            <input id="phone" type="text" name="phone" class="form-control auth-input @error('phone') is-invalid @enderror" value="{{ old('phone', $user->phone) }}" placeholder="+91 9876543210">
-                            @error('phone') <span class="field-error">{{ $message }}</span> @enderror
-                        </div>
-
-                        <div class="form-group">
-                            <label for="role" class="form-label">System Role <span class="required-star">*</span></label>
-                            <select id="role" name="role" class="form-control auth-input" {{ ($isSelf ?? false) ? 'disabled' : '' }}>
-                                @foreach ([
-                                    'distributor' => 'Distributor (Field App)',
-                                    'admin' => 'Admin (Full Control)',
-                                    'staff' => 'Staff (Support / Ops)',
-                                    'customer' => 'Customer / Partner',
-                                ] as $value => $label)
-                                    <option value="{{ $value }}" {{ old('role', $user->role ?? 'distributor') === $value ? 'selected' : '' }}>
-                                        {{ $label }}
-                                    </option>
-                                @endforeach
-                            </select>
-                            @if ($isSelf ?? false)
-                                <input type="hidden" name="role" value="{{ $user->role }}">
-                            @endif
-                            @error('role') <span class="field-error">{{ $message }}</span> @enderror
-                        </div>
-
-                        <div class="form-group">
-                            <label for="distributor_code" class="form-label">Distributor Code / Login ID</label>
-                            <input id="distributor_code" type="text" name="distributor_code" class="form-control auth-input font-mono @error('distributor_code') is-invalid @enderror" value="{{ old('distributor_code', $user->distributor_code) }}" placeholder="Leave blank to auto-generate (e.g. RD-DIST-04)">
-                            @error('distributor_code') <span class="field-error">{{ $message }}</span> @enderror
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Wizard Step 1 Footer -->
-            <div class="wizard-footer-actions">
-                <div class="wizard-footer-left">
-                    <a href="{{ route('users.index') }}" class="btn btn-outline">
-                        Cancel
-                    </a>
-                </div>
-                <div class="wizard-footer-right">
-                    <button type="button" class="btn btn-outline" onclick="triggerManualDraftSave()">
-                        💾 Save Draft
-                    </button>
-                    <button type="button" class="btn btn-primary" onclick="proceedToStep(2)">
-                        Next: Location &amp; Coverage &rarr;
-                    </button>
                 </div>
             </div>
         </div>
@@ -279,233 +455,198 @@
              STEP 2: Distribution Location & Coverage (With Interactive Custom Map)
              ========================================================================= -->
         <div class="wizard-panel" id="stepPanel2">
-            <div class="clean-form-card" id="cardDistributionLocation">
-                <div class="clean-form-header">
-                    <h2>Distribution Location &amp; Coverage</h2>
-                    <span class="preview-live-badge" style="background:#EEF2FF;color:#4338CA;border-color:#C7D2FE;">
-                        Distribution Map Preview &bull; Step 2 of 4
-                    </span>
-                </div>
-                <div class="clean-form-body">
-                    <div class="form-grid">
-                        <!-- PIN Code Input with Auto-Fetch Button -->
-                        <div class="form-group">
-                            <label for="pincode" class="form-label">Distribution PIN Code <span class="required-star">*</span></label>
-                            <div class="pincode-fetch-wrap">
-                                <input
-                                    id="pincode"
-                                    type="text"
-                                    name="pincode"
-                                    maxlength="6"
-                                    class="form-control auth-input font-mono @error('pincode') is-invalid @enderror"
-                                    value="{{ old('pincode', $user->pincode) }}"
-                                    placeholder="e.g. 302001"
-                                    autocomplete="postal-code"
-                                >
-                                <button type="button" class="btn btn-outline btn-sm pincode-fetch-btn" id="btnFetchPincode" title="Fetch city & post offices from Postal API">
-                                    <span class="pincode-spinner" id="pincodeSpinner" style="display:none;"></span>
-                                    <span id="pincodeBtnLabel">Fetch Area</span>
-                                </button>
-                            </div>
-                            <div id="pincodeStatusMsg" class="pincode-status-hint" style="display:none;"></div>
-                            @error('pincode') <span class="field-error">{{ $message }}</span> @enderror
-                        </div>
-
-                        <!-- City / Area Dropdown -->
-                        <div class="form-group">
-                            <label for="city_select" class="form-label">City / Post Office Area <span class="required-star">*</span></label>
-                            <select id="city_select" name="city" class="form-control auth-input @error('city') is-invalid @enderror">
-                                @if (! empty($user->city))
-                                    <option value="{{ $user->city }}" selected>{{ $user->city }}</option>
-                                @else
-                                    <option value="">Enter 6-digit PIN code to load areas</option>
-                                @endif
-                            </select>
-                            @error('city') <span class="field-error">{{ $message }}</span> @enderror
-                        </div>
-
-                        <!-- District -->
-                        <div class="form-group">
-                            <label for="district" class="form-label">District</label>
-                            <input id="district" type="text" name="district" class="form-control auth-input @error('district') is-invalid @enderror" value="{{ old('district', $user->district) }}" placeholder="Auto-fetched (e.g. Jaipur)">
-                            @error('district') <span class="field-error">{{ $message }}</span> @enderror
-                        </div>
-
-                        <!-- State -->
-                        <div class="form-group">
-                            <label for="state" class="form-label">State</label>
-                            <input id="state" type="text" name="state" class="form-control auth-input @error('state') is-invalid @enderror" value="{{ old('state', $user->state) }}" placeholder="Auto-fetched (e.g. Rajasthan)">
-                            @error('state') <span class="field-error">{{ $message }}</span> @enderror
-                        </div>
-
-                        <!-- Shop / Hub Name with Live Search Autocomplete -->
-                        <div class="form-group position-relative" id="shopSearchGroup">
-                            <label for="shop_name" class="form-label">
-                                Shop / Distribution Hub Name
-                                <span style="font-size:11px;font-weight:500;color:#64748B;">(Search shop / market)</span>
-                            </label>
-                            <div class="input-icon-wrap" style="position:relative;">
-                                <input
-                                    id="shop_name"
-                                    type="text"
-                                    name="shop_name"
-                                    class="form-control auth-input @error('shop_name') is-invalid @enderror"
-                                    value="{{ old('shop_name', $user->shop_name) }}"
-                                    placeholder="e.g. Bapu Bazaar Fashion Hub or Urban Threadz"
-                                    autocomplete="off"
-                                >
-                                <span class="shop-search-spinner" id="shopSearchSpinner" style="display:none;"></span>
-                            </div>
-                            <div id="shopSearchResults" class="shop-autocomplete-dropdown" style="display:none;"></div>
-                            @error('shop_name') <span class="field-error">{{ $message }}</span> @enderror
-                        </div>
-
-                        <!-- Assigned Territory Name -->
-                        <div class="form-group">
-                            <label for="territory_name" class="form-label">Assigned Territory / Region Name</label>
-                            <input id="territory_name" type="text" name="territory_name" class="form-control auth-input @error('territory_name') is-invalid @enderror" value="{{ old('territory_name', $user->territory_name) }}" placeholder="e.g. Jaipur Central - 302001">
-                            @error('territory_name') <span class="field-error">{{ $message }}</span> @enderror
-                        </div>
+            <div style="display:grid;grid-template-columns:minmax(0, 8fr) minmax(300px, 3.2fr);gap:16px;align-items:start;">
+                <!-- Left 8 Cols: Distribution Location & Coverage Form -->
+                <div class="clean-form-card" id="cardDistributionLocation">
+                    <div class="clean-form-header">
+                        <h2>Distribution Location &amp; Coverage</h2>
                     </div>
-
-                    <!-- Shop Address Full Text -->
-                    <div class="form-group" style="margin-top:14px;margin-bottom:18px;">
-                        <label for="shop_address" class="form-label">Shop Address / Detailed Street Location</label>
-                        <textarea id="shop_address" name="shop_address" rows="2" class="form-control auth-input @error('shop_address') is-invalid @enderror" style="height:auto;resize:vertical;" placeholder="e.g. Shop 10, Ground Floor, Bapu Bazaar, Jaipur, Rajasthan">{{ old('shop_address', $user->shop_address) }}</textarea>
-                        @error('shop_address') <span class="field-error">{{ $message }}</span> @enderror
-                    </div>
-
-                    <!-- =========================================================================
-                         CUSTOM TERRITORY BOUNDARY DRAWING (NO CIRCLE - FREEFORM AREA)
-                         ========================================================================= -->
-                    <div class="range-custom-box">
-                        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:12px;">
-                            <div>
-                                <label class="form-label" style="margin-bottom:2px;font-size:14px;font-weight:800;color:#0F172A;display:flex;align-items:center;gap:6px;">
-                                    <span>✏️</span>
-                                    <span>Custom Freeform Territory Boundary (No Circle)</span>
-                                </label>
-                                <p style="font-size:12px;color:#64748B;margin:0;">
-                                    Map par jaha jaha boundary chahiye waha click karein (e.g. Udaipur me alag-alag sides). <strong>Dotted Line</strong> center pin se har point ka distance batayegi.
-                                </p>
-                            </div>
-                            <div style="display:flex;align-items:center;gap:10px;">
-                                <div class="range-live-badge" id="liveKmBadge" style="background:#1E1B4B;color:#FFF;padding:6px 14px;border-radius:8px;font-size:13.5px;font-weight:800;">
-                                    📍 Max Reach: <span id="zoneCardKm">{{ old('radius_km', $user->radius_km ?? 0) }}</span> KM
+                    <div class="clean-form-body">
+                        <div class="form-grid">
+                            <!-- PIN Code Input with Auto-Fetch Button -->
+                            <div class="form-group">
+                                <label for="pincode" class="form-label">Distribution PIN Code <span class="required-star">*</span></label>
+                                <div class="pincode-fetch-wrap">
+                                    <input
+                                        id="pincode"
+                                        type="text"
+                                        name="pincode"
+                                        maxlength="6"
+                                        class="form-control auth-input font-mono @error('pincode') is-invalid @enderror"
+                                        value="{{ old('pincode', $user->pincode) }}"
+                                        placeholder="e.g. 302001"
+                                        autocomplete="postal-code"
+                                    >
+                                    <button type="button" class="btn btn-outline btn-sm pincode-fetch-btn" id="btnFetchPincode" title="Fetch city & post offices from Postal API">
+                                        <span class="pincode-spinner" id="pincodeSpinner" style="display:none;"></span>
+                                        <span id="pincodeBtnLabel">Fetch Area</span>
+                                    </button>
                                 </div>
-                                <span class="badge" id="boundaryPointsCountBadge" style="background:#EEF2FF;color:#4338CA;font-weight:800;padding:6px 12px;border-radius:8px;font-size:12.5px;">
-                                    0 Points Added
-                                </span>
+                                <div id="pincodeStatusMsg" class="pincode-status-hint" style="display:none;"></div>
+                                @error('pincode') <span class="field-error">{{ $message }}</span> @enderror
+                            </div>
+
+                            <!-- City / Area Dropdown -->
+                            <div class="form-group">
+                                <label for="city_select" class="form-label">City / Post Office Area <span class="required-star">*</span></label>
+                                <select id="city_select" name="city" class="form-control auth-input @error('city') is-invalid @enderror">
+                                    @if (! empty($user->city))
+                                        <option value="{{ $user->city }}" selected>{{ $user->city }}</option>
+                                    @else
+                                        <option value="">Enter 6-digit PIN code to load areas</option>
+                                    @endif
+                                </select>
+                                @error('city') <span class="field-error">{{ $message }}</span> @enderror
+                            </div>
+
+                            <!-- District -->
+                            <div class="form-group">
+                                <label for="district" class="form-label">District</label>
+                                <input id="district" type="text" name="district" class="form-control auth-input @error('district') is-invalid @enderror" value="{{ old('district', $user->district) }}" placeholder="Auto-fetched (e.g. Jaipur)">
+                                @error('district') <span class="field-error">{{ $message }}</span> @enderror
+                            </div>
+
+                            <!-- State -->
+                            <div class="form-group">
+                                <label for="state" class="form-label">State</label>
+                                <input id="state" type="text" name="state" class="form-control auth-input @error('state') is-invalid @enderror" value="{{ old('state', $user->state) }}" placeholder="Auto-fetched (e.g. Rajasthan)">
+                                @error('state') <span class="field-error">{{ $message }}</span> @enderror
+                            </div>
+
+                            <!-- Shop / Hub Name with Live Search Autocomplete -->
+                            <div class="form-group position-relative" id="shopSearchGroup">
+                                <label for="shop_name" class="form-label">
+                                    Shop / Distribution Hub Name
+                                    <span style="font-size:11px;font-weight:500;color:#64748B;">(Search shop / market)</span>
+                                </label>
+                                <div class="input-icon-wrap" style="position:relative;">
+                                    <input
+                                        id="shop_name"
+                                        type="text"
+                                        name="shop_name"
+                                        class="form-control auth-input @error('shop_name') is-invalid @enderror"
+                                        value="{{ old('shop_name', $user->shop_name) }}"
+                                        placeholder="e.g. Bapu Bazaar Fashion Hub or Urban Threadz"
+                                        autocomplete="off"
+                                    >
+                                    <span class="shop-search-spinner" id="shopSearchSpinner" style="display:none;"></span>
+                                </div>
+                                <div id="shopSearchResults" class="shop-autocomplete-dropdown" style="display:none;"></div>
+                                @error('shop_name') <span class="field-error">{{ $message }}</span> @enderror
+                            </div>
+
+                            <!-- Assigned Territory Name -->
+                            <div class="form-group">
+                                <label for="territory_name" class="form-label">Assigned Territory / Region Name</label>
+                                <input id="territory_name" type="text" name="territory_name" class="form-control auth-input @error('territory_name') is-invalid @enderror" value="{{ old('territory_name', $user->territory_name) }}" placeholder="e.g. Jaipur Central - 302001">
+                                @error('territory_name') <span class="field-error">{{ $message }}</span> @enderror
                             </div>
                         </div>
 
-                        <!-- Active Drawing Tools -->
-                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                            <span style="font-size:12px;font-weight:700;color:#475569;">Tools:</span>
-                            <button type="button" class="btn-draw-tool active" id="toolAddPoint" onclick="setDrawMode('draw_points')">
-                                ✏️ Click to Add Boundary Points
-                            </button>
-                            <button type="button" class="btn-draw-tool" id="toolMovePin" onclick="setDrawMode('move_pin')">
-                                📍 Move Main Pin
-                            </button>
-                            <button type="button" class="btn-draw-tool" id="btnUndoPoint" onclick="undoLastPoint()" title="Undo last clicked point">
-                                ↩️ Undo Point
-                            </button>
-                            <button type="button" class="btn-draw-tool btn-tool-reset" onclick="clearAllBoundaryPoints()" title="Clear and re-draw area">
-                                🔄 Clear / Re-draw Area
-                            </button>
+                        <!-- Shop Address Full Text -->
+                        <div class="form-group" style="margin-top:14px;margin-bottom:14px;">
+                            <label for="shop_address" class="form-label">Shop Address / Detailed Street Location</label>
+                            <textarea id="shop_address" name="shop_address" rows="2" class="form-control auth-input @error('shop_address') is-invalid @enderror" style="height:auto;resize:vertical;" placeholder="e.g. Shop 10, Ground Floor, Bapu Bazaar, Jaipur, Rajasthan">{{ old('shop_address', $user->shop_address) }}</textarea>
+                            @error('shop_address') <span class="field-error">{{ $message }}</span> @enderror
+                        </div>
+
+                        <!-- Coverage Visual Text Badge -->
+                        <div class="distribution-coverage-card" id="coverageVisualCard" style="margin-top:8px;">
+                            <div class="coverage-card-icon">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="12" cy="12" r="10"/>
+                                    <circle cx="12" cy="12" r="3"/>
+                                    <line x1="12" y1="2" x2="12" y2="5"/>
+                                    <line x1="12" y1="19" x2="12" y2="22"/>
+                                    <line x1="2" y1="12" x2="5" y2="12"/>
+                                    <line x1="19" y1="12" x2="22" y2="12"/>
+                                </svg>
+                            </div>
+                            <div class="coverage-card-details">
+                                <div class="coverage-card-title">
+                                    Authorized Coverage: <strong><span id="zoneCardKmSub">{{ old('radius_km', $user->radius_km ?? 0) }}</span> KM Max Reach</strong>
+                                    <span class="coverage-meters-badge" id="zoneCardMeters">({{ number_format((int) old('assigned_radius_m', $user->assigned_radius_m ?? 0)) }} meters)</span>
+                                </div>
+                                <div class="coverage-card-text" id="zoneCardDescription">
+                                    Distributor is authorized within custom territory boundary up to <strong><span id="zoneCardKmText">{{ old('radius_km', $user->radius_km ?? 0) }}</span> km</strong> from <strong id="zoneCardLocationSub">{{ old('city', $user->city) ?: (old('district', $user->district) ?: 'selected hub') }}</strong>.
+                                </div>
+                            </div>
                         </div>
                     </div>
+                </div>
 
-                    <!-- Map Search & Embedded Frame -->
-                    <div style="margin-top:16px;">
-                        <div class="map-search-bar-wrap position-relative" style="margin-bottom:8px;">
-                            <div class="input-icon-wrap" style="position:relative;width:100%;">
-                                <input
-                                    type="text"
-                                    id="mapPlaceSearchInput"
-                                    class="form-control auth-input map-search-field"
-                                    placeholder="🔍 Search shop, market, landmark or city to center map..."
-                                    autocomplete="off"
-                                >
-                                <span class="shop-search-spinner" id="mapPlaceSpinner" style="display:none;"></span>
-                            </div>
-                            <div id="mapPlaceSearchResults" class="shop-autocomplete-dropdown" style="display:none;"></div>
+                <!-- Right 3 Cols: Territory Map Card with Expand Button -->
+                <div class="clean-form-card step2-map-card" id="step2MapCard">
+                    <div class="clean-form-header" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                        <h2 style="margin:0;font-size:14.5px;">Territory Map</h2>
+                        <button type="button"
+                                id="btnExpandStep2Map"
+                                onclick="toggleStep2MapExpand()"
+                                class="btn btn-outline btn-xs"
+                                title="Expand Map"
+                                style="display:inline-flex;align-items:center;gap:5px;font-weight:700;border-radius:2px;">
+                            <svg id="iconExpandStep2Map" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                                <polyline points="15 3 21 3 21 9"/>
+                                <polyline points="9 21 3 21 3 15"/>
+                                <line x1="21" y1="3" x2="14" y2="10"/>
+                                <line x1="3" y1="21" x2="10" y2="14"/>
+                            </svg>
+                            <span id="labelExpandStep2Map">Expand</span>
+                        </button>
+                    </div>
+                    <div class="clean-form-body" style="padding:12px;">
+                        <!-- Active Drawing Tools -->
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+                            <button type="button" class="btn-draw-tool active" id="toolAddPoint" onclick="setDrawMode('draw_points')" style="font-size:11px;padding:4px 8px;">
+                                Draw Points
+                            </button>
+                            <button type="button" class="btn-draw-tool" id="toolMovePin" onclick="setDrawMode('move_pin')" style="font-size:11px;padding:4px 8px;">
+                                Move Pin
+                            </button>
+                            <button type="button" class="btn-draw-tool" id="btnUndoPoint" onclick="undoLastPoint()" style="font-size:11px;padding:4px 8px;">
+                                Undo
+                            </button>
+                            <button type="button" class="btn-draw-tool btn-tool-reset" onclick="clearAllBoundaryPoints()" style="font-size:11px;padding:4px 8px;">
+                                Clear
+                            </button>
                         </div>
 
                         <!-- Map Location Feedback Status Alert -->
                         <div id="mapLocationAlert" class="map-location-status" style="display:none;margin-bottom:8px;"></div>
 
-                        <!-- Embedded Leaflet Map Frame -->
-                        <div class="step-embedded-map" id="distributorMap"></div>
+                        <!-- Embedded Google Map Frame -->
+                        <div class="step-embedded-map" id="distributorMap" style="height:260px;position:relative;z-index:1;"></div>
 
                         <!-- Map Controls Bar -->
-                        <div class="map-controls-bar">
-                            <div class="map-coords-badge">
-                                <span>📍</span>
+                        <div class="map-controls-bar" style="margin-top:8px;">
+                            <div class="map-coords-badge" style="font-size:11px;">
                                 <span id="mapDisplayCoords">{{ number_format((float) old('latitude', $user->latitude ?? 26.9124), 5) }}, {{ number_format((float) old('longitude', $user->longitude ?? 75.7873), 5) }}</span>
                             </div>
                             <div class="map-action-btns">
-                                <button type="button" class="btn btn-outline btn-xs" id="btnZoomIn" title="Zoom In (+)">
-                                    <strong>+</strong>
-                                </button>
-                                <button type="button" class="btn btn-outline btn-xs" id="btnZoomOut" title="Zoom Out (-)">
-                                    <strong>&minus;</strong>
-                                </button>
-                                <button type="button" class="btn btn-outline btn-xs" id="btnFitCircle" title="Fit Entire Coverage Zone in View">
-                                    <span>Fit Area</span>
-                                </button>
-                                <button type="button" class="btn btn-outline btn-xs" id="btnMyCurrentGps" title="Set to My Device GPS">
-                                    <span>GPS</span>
-                                </button>
+                                <button type="button" class="btn btn-outline btn-xs" id="btnZoomIn" title="Zoom In (+)"><strong>+</strong></button>
+                                <button type="button" class="btn btn-outline btn-xs" id="btnZoomOut" title="Zoom Out (-)"><strong>&minus;</strong></button>
+                                <button type="button" class="btn btn-outline btn-xs" id="btnFitCircle" title="Fit Area"><span>Fit</span></button>
+                                <button type="button" class="btn btn-outline btn-xs" id="btnMyCurrentGps" title="GPS"><span>GPS</span></button>
                             </div>
                         </div>
 
-                        <!-- Map Hint -->
-                        <div class="map-hint-text">
-                            <strong>Interactive Controls:</strong> Click anywhere on map to drop territory boundary points &bull; Drag point knobs (1, 2, 3...) to reshape &bull; Drag center pin 📍 to move hub &bull; Dynamic dotted line shows exact distance in KM &bull; Wheel to zoom.
-                        </div>
-                    </div>
-
-                    <!-- Coverage Visual Text Badge -->
-                    <div class="distribution-coverage-card" id="coverageVisualCard" style="margin-top:14px;">
-                        <div class="coverage-card-icon">
-                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <circle cx="12" cy="12" r="10"/>
-                                <circle cx="12" cy="12" r="3"/>
-                                <line x1="12" y1="2" x2="12" y2="5"/>
-                                <line x1="12" y1="19" x2="12" y2="22"/>
-                                <line x1="2" y1="12" x2="5" y2="12"/>
-                                <line x1="19" y1="12" x2="22" y2="12"/>
-                            </svg>
-                        </div>
-                        <div class="coverage-card-details">
-                            <div class="coverage-card-title">
-                                Authorized Coverage: <strong><span id="zoneCardKmSub">{{ old('radius_km', $user->radius_km ?? 0) }}</span> KM Max Reach</strong>
-                                <span class="coverage-meters-badge" id="zoneCardMeters">({{ number_format((int) old('assigned_radius_m', $user->assigned_radius_m ?? 0)) }} meters)</span>
+                        <!-- Wizard Step 2 Footer (Inside Map Card) -->
+                        <div class="wizard-footer-actions" style="margin-top:12px;padding-top:12px;border-top:1px solid #E2E8F0;flex-wrap:wrap;gap:8px;">
+                            <div class="wizard-footer-left">
+                                <button type="button" class="btn btn-outline btn-sm" onclick="proceedToStep(1, false)">
+                                    &larr; Back
+                                </button>
                             </div>
-                            <div class="coverage-card-text" id="zoneCardDescription">
-                                Distributor is authorized within custom territory boundary up to <strong><span id="zoneCardKmText">{{ old('radius_km', $user->radius_km ?? 0) }}</span> km</strong> from <strong id="zoneCardLocationSub">{{ old('city', $user->city) ?: (old('district', $user->district) ?: 'selected hub') }}</strong>.
+                            <div class="wizard-footer-right" style="gap:8px;">
+                                <button type="button" class="btn btn-outline btn-sm" onclick="triggerManualDraftSave()">
+                                    💾 Save Draft
+                                </button>
+                                <button type="button" class="btn btn-primary btn-sm" onclick="proceedToStep(3)">
+                                    Next: KYC &rarr;
+                                </button>
                             </div>
                         </div>
                     </div>
-                </div>
-            </div>
-
-            <!-- Wizard Step 2 Footer -->
-            <div class="wizard-footer-actions">
-                <div class="wizard-footer-left">
-                    <button type="button" class="btn btn-outline" onclick="proceedToStep(1, false)">
-                        &larr; Back to Personal Details
-                    </button>
-                </div>
-                <div class="wizard-footer-right">
-                    <button type="button" class="btn btn-outline" onclick="triggerManualDraftSave()">
-                        💾 Save Draft
-                    </button>
-                    <button type="button" class="btn btn-primary" onclick="proceedToStep(3)">
-                        Next: KYC Documents &rarr;
-                    </button>
                 </div>
             </div>
         </div>
@@ -518,20 +659,12 @@
                 <div class="clean-form-header">
                     <h2>KYC &amp; Identity Verification Documents</h2>
                     <div style="display:flex;align-items:center;gap:8px;">
-                        <span class="preview-live-badge" style="background:#FEF3C7;color:#D97706;border-color:#FDE68A;">Step 3 of 4</span>
                         <button type="button" class="btn btn-outline btn-sm" id="cloneDocBtn">
                             + Add Document
                         </button>
                     </div>
                 </div>
                 <div class="clean-form-body">
-                    <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:12px 14px;margin-bottom:16px;display:flex;align-items:center;gap:10px;">
-                        <span style="font-size:18px;">📋</span>
-                        <span style="font-size:12.5px;color:#475569;">
-                            Please attach government-issued identity documents (Aadhaar, PAN, Trade License, or GST certificate) to verify distributor legitimacy.
-                        </span>
-                    </div>
-
                     @php
                         $existingDocs = is_array($user->documents) && count($user->documents) > 0
                             ? $user->documents
@@ -566,45 +699,67 @@
                                     </div>
 
                                     <div class="form-group" style="margin-bottom:0;">
-                                        <label class="form-label">Document Number / ID</label>
+                                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+                                            <label class="form-label" style="margin-bottom:0;">Document Number / ID</label>
+                                            <span class="kyc-verify-badge" style="display:none;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;"></span>
+                                        </div>
                                         <input type="text" name="documents[{{ $index }}][number]" class="form-control auth-input font-mono doc-number-input" value="{{ $doc['number'] ?? '' }}" placeholder="e.g. 1234 5678 9012">
                                     </div>
                                 </div>
 
-                                <div class="form-group" style="margin-bottom:0;">
+                                <div class="form-group" style="margin-bottom:0;margin-top:12px;">
                                     <label class="form-label">Document File (PDF, PNG, JPG, WebP - max 5MB)</label>
-                                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                                        <input type="file" name="documents[{{ $index }}][file]" class="form-control auth-input" accept=".pdf,image/png,image/jpeg,image/webp" style="flex:1;min-width:200px;height:auto;padding:7px 10px;">
-                                        @if (! empty($doc['file_path']))
-                                            <input type="hidden" name="documents[{{ $index }}][existing_path]" value="{{ $doc['file_path'] }}">
-                                            <input type="hidden" name="documents[{{ $index }}][existing_name]" value="{{ $doc['file_name'] ?? 'Attached Document' }}">
-                                            <a href="{{ asset($doc['file_path']) }}" target="_blank" class="btn btn-outline btn-sm" style="display:inline-flex;align-items:center;gap:5px;">
-                                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                                                <span>View Attached</span>
-                                            </a>
-                                        @endif
+                                    @if (! empty($doc['file_path']))
+                                        <input type="hidden" name="documents[{{ $index }}][existing_path]" value="{{ $doc['file_path'] }}">
+                                        <input type="hidden" name="documents[{{ $index }}][existing_name]" value="{{ $doc['file_name'] ?? 'Attached Document' }}">
+                                    @endif
+                                    <div class="kyc-dropzone" data-existing-name="{{ $doc['file_name'] ?? '' }}" data-existing-url="{{ ! empty($doc['file_path']) ? asset($doc['file_path']) : '' }}" style="border:1.5px dashed #CBD5E1;border-radius:12px;background:#F8FAFC;padding:14px;text-align:center;cursor:pointer;transition:all 0.18s ease;">
+                                        <input type="file" name="documents[{{ $index }}][file]" class="kyc-file-input" accept=".pdf,image/png,image/jpeg,image/webp" style="display:none;">
+                                        <div class="kyc-dropzone-empty" style="{{ ! empty($doc['file_path']) ? 'display:none;' : '' }}">
+                                            <div style="width:38px;height:38px;margin:0 auto 8px;border-radius:10px;background:#EFF6FF;color:#1D4ED8;display:flex;align-items:center;justify-content:center;">
+                                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                                            </div>
+                                            <div style="font-size:12.5px;font-weight:700;color:#0F172A;">Drag &amp; drop document here, or <span style="color:#1D4ED8;text-decoration:underline;">browse</span></div>
+                                            <div style="font-size:11px;color:#64748B;margin-top:2px;">Supports PDF, PNG, JPG, WebP up to 5MB</div>
+                                        </div>
+                                        <div class="kyc-dropzone-preview" style="{{ ! empty($doc['file_path']) ? 'display:flex;' : 'display:none;' }}align-items:center;justify-content:space-between;gap:10px;text-align:left;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:10px;padding:8px 10px;">
+                                            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                                                <img class="kyc-thumb" src="" alt="" style="display:none;width:42px;height:42px;border-radius:8px;object-fit:cover;border:1px solid #E2E8F0;">
+                                                <div class="kyc-file-icon" style="width:42px;height:42px;border-radius:8px;background:#EFF6FF;color:#1D4ED8;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;flex-shrink:0;">DOC</div>
+                                                <div style="min-width:0;">
+                                                    <div class="kyc-file-name" style="font-size:12.5px;font-weight:700;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $doc['file_name'] ?? 'Attached Document' }}</div>
+                                                    <div class="kyc-file-meta" style="font-size:11px;color:#64748B;">{{ ! empty($doc['file_path']) ? 'Saved on server' : '' }}</div>
+                                                </div>
+                                            </div>
+                                            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                                                @if (! empty($doc['file_path']))
+                                                    <a href="{{ asset($doc['file_path']) }}" target="_blank" onclick="event.stopPropagation();" class="btn btn-outline btn-xs" style="padding:4px 8px;font-size:11px;">View</a>
+                                                @endif
+                                                <button type="button" class="btn btn-outline btn-xs kyc-clear-file" onclick="event.stopPropagation();" style="padding:4px 8px;font-size:11px;color:#DC2626;border-color:#FECACA;">Change</button>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
                         @endforeach
                     </div>
-                </div>
-            </div>
 
-            <!-- Wizard Step 3 Footer -->
-            <div class="wizard-footer-actions">
-                <div class="wizard-footer-left">
-                    <button type="button" class="btn btn-outline" onclick="proceedToStep(2, false)">
-                        &larr; Back to Location &amp; Coverage
-                    </button>
-                </div>
-                <div class="wizard-footer-right">
-                    <button type="button" class="btn btn-outline" onclick="triggerManualDraftSave()">
-                        💾 Save Draft
-                    </button>
-                    <button type="button" class="btn btn-primary" onclick="proceedToStep(4)">
-                        Next: Security &amp; Review &rarr;
-                    </button>
+                    <!-- Wizard Step 3 Footer (Inside KYC Card) -->
+                    <div class="wizard-footer-actions" style="margin-top:16px;padding-top:14px;border-top:1px solid #E2E8F0;flex-wrap:wrap;gap:8px;">
+                        <div class="wizard-footer-left">
+                            <button type="button" class="btn btn-outline" onclick="proceedToStep(2, false)">
+                                &larr; Back to Location &amp; Coverage
+                            </button>
+                        </div>
+                        <div class="wizard-footer-right">
+                            <button type="button" class="btn btn-outline" onclick="triggerManualDraftSave()">
+                                💾 Save Draft
+                            </button>
+                            <button type="button" class="btn btn-primary" onclick="proceedToStep(4)">
+                                Next: Security &amp; Review &rarr;
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -693,186 +848,188 @@
                             <input type="hidden" name="is_verified" value="1">
                         @endif
                     </div>
+
+                    <!-- Wizard Step 4 Footer -->
+                    <div class="wizard-footer-actions" style="margin-top:18px;padding-top:14px;border-top:1px solid #E2E8F0;flex-wrap:wrap;gap:8px;">
+                        <div class="wizard-footer-left">
+                            <button type="button" class="btn btn-outline" onclick="proceedToStep(3, false)">
+                                &larr; Back to KYC Documents
+                            </button>
+                        </div>
+                        <div class="wizard-footer-right">
+                            <button type="button" class="btn btn-outline" onclick="triggerManualDraftSave()">
+                                💾 Save Draft
+                            </button>
+                            <button type="button" class="btn btn-primary" onclick="proceedToStep(5)">
+                                Next: Final Review &rarr;
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
+        </div>
 
-            <!-- Application Review Card (Full Summary before Submit) -->
-            <div class="review-summary-card">
+        <!-- =========================================================================
+             STEP 5: Final Review & Submission (8-4 Column Grid)
+             ========================================================================= -->
+        <div class="wizard-panel" id="stepPanel5">
+            <div class="review-summary-card" id="reviewSummaryCard">
                 <div class="clean-form-header" style="padding-bottom:12px;margin-bottom:16px;">
                     <h2>Application Overview &amp; Verification Check</h2>
                     <span class="preview-live-badge" style="background:#ECFDF5;color:#059669;">Ready for Submission</span>
                 </div>
 
-                <!-- Section 1: Personal Details Summary -->
-                <div class="review-section-title">
-                    <span>👤</span>
-                    <span>1. Personal &amp; Account Details</span>
-                </div>
-                <div class="review-grid-2col">
-                    <div>
-                        <div class="review-item-label">Full Name</div>
-                        <div class="review-item-value" id="revName">—</div>
-                    </div>
-                    <div>
-                        <div class="review-item-label">Email Address</div>
-                        <div class="review-item-value" id="revEmail">—</div>
-                    </div>
-                    <div>
-                        <div class="review-item-label">Phone Number</div>
-                        <div class="review-item-value" id="revPhone">—</div>
-                    </div>
-                    <div>
-                        <div class="review-item-label">Role &amp; Distributor Code</div>
-                        <div class="review-item-value" id="revRoleCode">—</div>
-                    </div>
-                </div>
-
-                <!-- Section 2: Distribution Location Summary -->
-                <div class="review-section-title">
-                    <span>📍</span>
-                    <span>2. Distribution Territory &amp; Custom Coverage</span>
-                </div>
-                <div class="review-grid-2col">
-                    <div>
-                        <div class="review-item-label">Distribution Hub / Shop</div>
-                        <div class="review-item-value" id="revShop">—</div>
-                    </div>
-                    <div>
-                        <div class="review-item-label">PIN Code &amp; City</div>
-                        <div class="review-item-value" id="revPinCity">—</div>
-                    </div>
-                    <div>
-                        <div class="review-item-label">Authorized Range</div>
-                        <div class="review-item-value" id="revRadius" style="color:#059669;font-weight:800;">50 KM</div>
-                    </div>
-                    <div>
-                        <div class="review-item-label">Pinned GPS Center</div>
-                        <div class="review-item-value font-mono" id="revCoords">26.9124, 75.7873</div>
-                    </div>
-                </div>
-
-                <!-- Section 3: KYC Summary -->
-                <div class="review-section-title">
-                    <span>📄</span>
-                    <span>3. KYC &amp; Verification Documents</span>
-                </div>
-                <div style="font-size:13px;color:#0F172A;font-weight:600;" id="revDocsSummary">
-                    1 Document(s) attached
-                </div>
-            </div>
-
-            <!-- Wizard Step 4 Footer -->
-            <div class="wizard-footer-actions" style="margin-top:20px;">
-                <div class="wizard-footer-left">
-                    <button type="button" class="btn btn-outline" onclick="proceedToStep(3, false)">
-                        &larr; Back to KYC Documents
-                    </button>
-                </div>
-                <div class="wizard-footer-right">
-                    <button type="button" class="btn btn-outline" onclick="triggerManualDraftSave()">
-                        💾 Save Draft
-                    </button>
-                    <button type="submit" class="btn btn-primary" id="btnFinalSubmit">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                            <polyline points="20 6 9 17 4 12"/>
-                        </svg>
-                        <span>{{ $submitLabel }}</span>
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Right Column: Profile Preview & Live Wizard Guide -->
-    <div class="profile-side-stack">
-        <!-- Live Profile Card -->
-        <div class="clean-form-card profile-preview-card">
-            <div class="clean-form-header">
-                <h2>Distributor Preview</h2>
-                <span class="preview-live-badge">Live</span>
-            </div>
-
-            <div class="preview-card-body">
-                <div class="preview-avatar-section">
-                    <div class="preview-avatar-frame">
-                        <img
-                            id="sideLiveAvatarImg"
-                            src="{{ $user->avatarUrl() ?: '' }}"
-                            alt="{{ $user->name ?: 'User' }}"
-                            class="preview-avatar-img"
-                            style="{{ $user->avatarUrl() ? '' : 'display:none;' }}"
-                        >
-                        <div id="sideLiveDummyAvatar" class="preview-avatar-dummy" style="{{ $user->avatarUrl() ? 'display:none;' : '' }}">
-                            <span id="sideLiveInitials">{{ $user->exists ? $user->initials() : 'RD' }}</span>
+                <div style="display:grid;grid-template-columns:minmax(0, 8fr) minmax(260px, 4fr);gap:16px;align-items:start;">
+                    <!-- Left 8 Cols: All Tables & Details -->
+                    <div style="min-width:0;">
+                        <!-- Profile Photo & Header Preview -->
+                        <div style="display:flex;align-items:center;gap:14px;padding:12px 14px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;margin-bottom:16px;">
+                            <div style="width:54px;height:54px;border-radius:12px;overflow:hidden;border:1px solid #CBD5E1;background:#EFF6FF;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                                <img id="revAvatarImg" src="{{ ! empty($user->avatar) ? asset($user->avatar) : '' }}" alt="Profile Photo" style="{{ ! empty($user->avatar) ? 'display:block;' : 'display:none;' }}width:100%;height:100%;object-fit:cover;">
+                                <span id="revAvatarFallback" style="{{ ! empty($user->avatar) ? 'display:none;' : 'display:flex;' }}font-size:20px;font-weight:800;color:#1D4ED8;">{{ strtoupper(substr($user->name ?? 'U', 0, 1)) }}</span>
+                            </div>
+                            <div style="min-width:0;flex:1;">
+                                <div style="font-size:15px;font-weight:800;color:#0F172A;" id="revHeaderName">{{ $user->name ?: 'New User' }}</div>
+                                <div style="font-size:12px;color:#475569;font-weight:600;margin-top:2px;" id="revHeaderSub">{{ ucfirst($user->role ?? 'distributor') }}</div>
+                            </div>
                         </div>
-                        <span id="sideLiveDot" class="preview-status-dot {{ old('is_active', $user->is_active ?? true) ? 'status-active' : 'status-inactive' }}"></span>
+
+                        <!-- Section 1: Personal Details Table -->
+                        <div class="review-section-title" style="margin-bottom:8px;">
+                            <span>👤</span>
+                            <span>1. Personal &amp; Account Details</span>
+                        </div>
+                        <div style="border:1px solid #E2E8F0;border-radius:10px;overflow:hidden;margin-bottom:16px;">
+                            <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
+                                <tbody>
+                                    <tr style="border-bottom:1px solid #E2E8F0;">
+                                        <th style="width:22%;padding:9px 12px;background:#F8FAFC;color:#64748B;font-weight:700;text-align:left;border-right:1px solid #E2E8F0;">Full Name</th>
+                                        <td style="width:28%;padding:9px 12px;color:#0F172A;font-weight:700;border-right:1px solid #E2E8F0;" id="revName">—</td>
+                                        <th style="width:22%;padding:9px 12px;background:#F8FAFC;color:#64748B;font-weight:700;text-align:left;border-right:1px solid #E2E8F0;">Email Address</th>
+                                        <td style="width:28%;padding:9px 12px;color:#0F172A;font-weight:600;" id="revEmail">—</td>
+                                    </tr>
+                                    <tr>
+                                        <th style="padding:9px 12px;background:#F8FAFC;color:#64748B;font-weight:700;text-align:left;border-right:1px solid #E2E8F0;">Phone Number</th>
+                                        <td style="padding:9px 12px;color:#0F172A;font-weight:700;border-right:1px solid #E2E8F0;" id="revPhone">—</td>
+                                        <th style="padding:9px 12px;background:#F8FAFC;color:#64748B;font-weight:700;text-align:left;border-right:1px solid #E2E8F0;">Role &amp; Code</th>
+                                        <td style="padding:9px 12px;color:#1D4ED8;font-weight:700;" id="revRoleCode">—</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Section 2: Distribution Territory Table -->
+                        <div class="review-section-title" style="margin-bottom:8px;">
+                            <span>📍</span>
+                            <span>2. Distribution Territory</span>
+                        </div>
+                        <div style="border:1px solid #E2E8F0;border-radius:10px;overflow:hidden;margin-bottom:16px;">
+                            <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
+                                <tbody>
+                                    <tr style="border-bottom:1px solid #E2E8F0;">
+                                        <th style="width:22%;padding:9px 12px;background:#F8FAFC;color:#64748B;font-weight:700;text-align:left;border-right:1px solid #E2E8F0;">Hub / Shop</th>
+                                        <td style="width:28%;padding:9px 12px;color:#0F172A;font-weight:700;border-right:1px solid #E2E8F0;" id="revShop">—</td>
+                                        <th style="width:22%;padding:9px 12px;background:#F8FAFC;color:#64748B;font-weight:700;text-align:left;border-right:1px solid #E2E8F0;">PIN &amp; City</th>
+                                        <td style="width:28%;padding:9px 12px;color:#0F172A;font-weight:600;" id="revPinCity">—</td>
+                                    </tr>
+                                    <tr>
+                                        <th style="padding:9px 12px;background:#F8FAFC;color:#64748B;font-weight:700;text-align:left;border-right:1px solid #E2E8F0;">Authorized Range</th>
+                                        <td style="padding:9px 12px;color:#059669;font-weight:800;border-right:1px solid #E2E8F0;" id="revRadius">50 KM</td>
+                                        <th style="padding:9px 12px;background:#F8FAFC;color:#64748B;font-weight:700;text-align:left;border-right:1px solid #E2E8F0;">GPS Center</th>
+                                        <td style="padding:9px 12px;color:#0F172A;font-weight:600;" class="font-mono" id="revCoords">26.9124, 75.7873</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Section 3: KYC Documents Table -->
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+                            <div class="review-section-title" style="margin-bottom:0;">
+                                <span>📄</span>
+                                <span>3. KYC &amp; Verification Documents</span>
+                            </div>
+                            <span style="font-size:11.5px;font-weight:700;color:#475569;background:#F1F5F9;padding:3px 9px;border-radius:999px;" id="revDocsSummary">1 Document(s)</span>
+                        </div>
+                        <div style="border:1px solid #E2E8F0;border-radius:10px;overflow:hidden;">
+                            <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
+                                <thead>
+                                    <tr style="background:#F8FAFC;border-bottom:1px solid #E2E8F0;text-align:left;">
+                                        <th style="padding:8px 10px;font-size:11px;font-weight:800;color:#64748B;border-right:1px solid #E2E8F0;width:36px;">#</th>
+                                        <th style="padding:8px 10px;font-size:11px;font-weight:800;color:#64748B;border-right:1px solid #E2E8F0;">DOCUMENT TYPE</th>
+                                        <th style="padding:8px 10px;font-size:11px;font-weight:800;color:#64748B;border-right:1px solid #E2E8F0;">NUMBER / ID</th>
+                                        <th style="padding:8px 10px;font-size:11px;font-weight:800;color:#64748B;">VERIFICATION</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="revDocsTableBody">
+                                    <tr>
+                                        <td colspan="4" style="padding:14px;text-align:center;color:#64748B;">No documents added yet.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
 
-                    <h3 class="preview-name" id="sideLiveName">{{ old('name', $user->name ?: 'New Distributor') }}</h3>
-                    <p class="preview-email" id="sideLiveEmail">{{ old('email', $user->email ?: 'distributor@redyon.com') }}</p>
+                    <!-- Right 4 Cols: Territory Map + Uploaded Document Previews -->
+                    <div style="display:flex;flex-direction:column;gap:14px;">
+                        <div style="border:1px solid #E2E8F0;border-radius:12px;overflow:hidden;background:#F8FAFC;">
+                            <div style="padding:8px 12px;background:#F8FAFC;border-bottom:1px solid #E2E8F0;font-size:11px;font-weight:800;color:#64748B;text-transform:uppercase;letter-spacing:0.6px;">
+                                📍 Territory Map
+                            </div>
+                            <div id="step5ReviewMap" style="height:220px;min-height:220px;width:100%;background:#E2E8F0;"></div>
+                        </div>
 
-                    <div class="preview-badges-row">
-                        <span class="clean-badge clean-badge-role" id="sideLiveRole">{{ strtoupper(old('role', $user->role ?? 'distributor')) }}</span>
-                        <span class="clean-badge {{ old('is_verified', $user->is_verified ?? true) ? 'clean-badge-success' : 'clean-badge-pending' }}" id="sideLiveVerified">
-                            {{ old('is_verified', $user->is_verified ?? true) ? 'Verified' : 'Pending' }}
-                        </span>
+                        <div style="border:1px solid #E2E8F0;border-radius:12px;overflow:hidden;background:#FFFFFF;">
+                            <div style="padding:8px 12px;background:#F8FAFC;border-bottom:1px solid #E2E8F0;font-size:11px;font-weight:800;color:#64748B;text-transform:uppercase;letter-spacing:0.6px;">
+                                🖼️ Uploaded Document Previews
+                            </div>
+                            <div id="revDocsVisualPreview" style="padding:10px;display:flex;flex-direction:column;gap:10px;">
+                                <div style="font-size:12px;color:#94A3B8;text-align:center;padding:10px;">No files uploaded yet.</div>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
-                <div class="preview-meta-list">
-                    <div class="preview-meta-row">
-                        <span class="preview-meta-label">Distributor ID</span>
-                        <span class="preview-meta-value font-mono" id="sideLiveCode">{{ old('distributor_code', $user->distributor_code ?: ($user->exists ? 'None' : 'Auto-generated')) }}</span>
+                <!-- Wizard Step 5 Footer (Inside Review Card) -->
+                <div class="wizard-footer-actions" style="margin-top:18px;padding-top:14px;border-top:1px solid #E2E8F0;flex-wrap:wrap;gap:8px;">
+                    <div class="wizard-footer-left">
+                        <button type="button" class="btn btn-outline" onclick="proceedToStep(4, false)">
+                            &larr; Back to Security
+                        </button>
                     </div>
-                    <div class="preview-meta-row">
-                        <span class="preview-meta-label">Location / City</span>
-                        <span class="preview-meta-value" id="sideLiveArea">{{ old('city', $user->city) ?: (old('territory_name', $user->territory_name) ?: 'Not assigned') }}</span>
+                    <div class="wizard-footer-right">
+                        <button type="button" class="btn btn-outline" onclick="triggerManualDraftSave()">
+                            💾 Save Draft
+                        </button>
+                        <button type="submit" class="btn btn-primary" id="btnFinalSubmit">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                <polyline points="20 6 9 17 4 12"/>
+                            </svg>
+                            <span>{{ $submitLabel }}</span>
+                        </button>
                     </div>
-                    <div class="preview-meta-row">
-                        <span class="preview-meta-label">PIN &amp; District</span>
-                        <span class="preview-meta-value" id="sideLiveDistrict">{{ old('pincode', $user->pincode) ? old('pincode', $user->pincode) . ' (' . (old('district', $user->district) ?: 'IN') . ')' : (old('district', $user->district) ?: 'Not set') }}</span>
-                    </div>
-                    <div class="preview-meta-row">
-                        <span class="preview-meta-label">Coverage Radius</span>
-                        <span class="preview-meta-value" id="sideLiveRadius" style="color:#059669;font-weight:700;">{{ old('radius_km', $user->radius_km ?? 50) }} KM ({{ number_format((int) old('assigned_radius_m', $user->assigned_radius_m ?? 50000)) }}m)</span>
-                    </div>
-                    <div class="preview-meta-row">
-                        <span class="preview-meta-label">Hub / Shop</span>
-                        <span class="preview-meta-value" id="sideLiveShop">{{ old('shop_name', $user->shop_name ?: 'Not assigned') }}</span>
-                    </div>
-                    <div class="preview-meta-row">
-                        <span class="preview-meta-label">KYC Documents</span>
-                        <span class="preview-meta-value" id="sideLiveDocsCount">{{ count($existingDocs) }} uploaded</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Wizard Step Helper & Draft Status Card -->
-        <div class="clean-form-card" style="margin-top:16px;">
-            <div class="clean-form-header">
-                <h2>Application Guide</h2>
-                <span class="draft-save-pill" id="draftStatusBadge">
-                    <span class="dot-saved-pulse"></span> Auto-save On
-                </span>
-            </div>
-            <div class="clean-form-body" style="font-size:12.5px;color:#475569;line-height:1.5;">
-                <div id="stepHelpContent">
-                    <p><strong>Step 1: Personal Details</strong><br>Enter distributor's basic identity, contact email, phone, and optional profile photo.</p>
-                </div>
-                <div style="margin-top:12px;padding-top:12px;border-top:1px solid #F1F5F9;display:flex;justify-content:space-between;align-items:center;">
-                    <span style="font-size:11.5px;color:#64748B;">Unsaved work is saved locally.</span>
-                    <button type="button" class="btn btn-ghost btn-xs" onclick="clearApplicationDraft()" style="color:#EF4444;">
-                        Clear Draft
-                    </button>
                 </div>
             </div>
         </div>
     </div>
 </div>
 
+<!-- Full Application Preview Modal -->
+<div id="fullAppPreviewBackdrop" onclick="if(event.target===this) closeFullPreviewModal()" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:9999;align-items:center;justify-content:center;padding:18px;">
+    <div style="background:#fff;border-radius:16px;max-width:780px;width:100%;max-height:88vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px rgba(15,23,42,0.28);">
+        <div style="padding:14px 18px;border-bottom:1px solid #E2E8F0;display:flex;align-items:center;justify-content:space-between;">
+            <strong style="font-size:15.5px;color:#0F172A;">Application Preview</strong>
+            <button type="button" onclick="closeFullPreviewModal()" style="border:none;background:#F1F5F9;color:#475569;width:30px;height:30px;border-radius:8px;font-weight:800;cursor:pointer;">&times;</button>
+        </div>
+        <div id="fullAppPreviewBody" style="padding:16px 18px;overflow-y:auto;"></div>
+        <div style="padding:12px 18px;border-top:1px solid #E2E8F0;display:flex;justify-content:flex-end;gap:10px;background:#F8FAFC;">
+            <button type="button" class="btn btn-outline" onclick="closeFullPreviewModal()">Close</button>
+            <button type="button" class="btn btn-primary" onclick="closeFullPreviewModal(); document.getElementById('btnFinalSubmit')?.click();">Confirm &amp; Submit</button>
+        </div>
+    </div>
+</div>
+
 @push('scripts')
-<script src="{{ asset('vendor/leaflet/leaflet.js') }}"></script>
+<script src="https://maps.googleapis.com/maps/api/js?key={{ $googleMapsApiKey }}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     const DRAFT_KEY = 'redyon_distributor_form_draft_{{ $user->id ?: "new" }}';
@@ -979,7 +1136,8 @@ document.addEventListener('DOMContentLoaded', () => {
         1: '<p><strong>Step 1: Personal Details</strong><br>Enter distributor full name, primary email address for notifications &amp; login, contact number, and select role.</p>',
         2: '<p><strong>Step 2: Location &amp; Coverage</strong><br>Enter distribution PIN code to fetch areas. Adjust the custom coverage circle by dragging the red knob on the map, using the slider, or clicking presets.</p>',
         3: '<p><strong>Step 3: KYC Documents</strong><br>Upload identity &amp; business documents (Aadhaar, PAN, GST, Trade License) to satisfy distributor verification standards.</p>',
-        4: '<p><strong>Step 4: Security &amp; Review</strong><br>Set password credentials or enable auto-generate, review the application summary, and submit distributor creation.</p>'
+        4: '<p><strong>Step 4: Security</strong><br>Set password credentials or enable auto-generate, and configure account verification status.</p>',
+        5: '<p><strong>Step 5: Final Review</strong><br>Review personal details, territory map, and uploaded KYC document previews before final submission.</p>'
     };
 
     function validateStep(step) {
@@ -1033,16 +1191,29 @@ document.addEventListener('DOMContentLoaded', () => {
         window.navigateToStep(targetStep);
     };
 
-    window.navigateToStep = function(targetStep) {
-        if (targetStep < 1 || targetStep > 4) return;
+    window.toggleStep2MapExpand = function() {
+        const card = document.getElementById('step2MapCard');
+        const label = document.getElementById('labelExpandStep2Map');
+        if (!card) return;
+        const expanded = card.classList.toggle('step2-map-expanded');
+        if (label) label.textContent = expanded ? 'Collapse' : 'Expand';
+        setTimeout(() => { if (mapInstance && typeof google !== 'undefined') google.maps.event.trigger(mapInstance, 'resize'); }, 60);
+        setTimeout(() => { if (mapInstance && typeof google !== 'undefined') google.maps.event.trigger(mapInstance, 'resize'); }, 250);
+    };
 
-        // If jumping forward more than 1 step, validate step 1
-        if (targetStep > 1 && !validateStep(1)) return;
+    const STEP_STORAGE_KEY = 'redyon_user_form_step_{{ $user->id ?: "new" }}';
+
+    window.navigateToStep = function(targetStep, skipValidation = false) {
+        if (targetStep < 1 || targetStep > 5) return;
+
+        // If jumping forward more than 1 step, validate step 1 (unless restoring on refresh)
+        if (!skipValidation && targetStep > 1 && !validateStep(1)) return;
 
         currentStep = targetStep;
+        try { sessionStorage.setItem(STEP_STORAGE_KEY, String(currentStep)); } catch (_) {}
 
         // Update Panels
-        for (let i = 1; i <= 4; i++) {
+        for (let i = 1; i <= 5; i++) {
             const panel = document.getElementById('stepPanel' + i);
             const navItem = document.getElementById('stepNavItem' + i);
             const navNode = document.getElementById('stepNavNode' + i);
@@ -1086,20 +1257,27 @@ document.addEventListener('DOMContentLoaded', () => {
         // When switching to step 2, invalidate Leaflet map size so tiles render immediately
         if (currentStep === 2) {
             setTimeout(() => {
-                if (mapInstance && mapCenterMarker) {
-                    mapInstance.invalidateSize();
+                if (mapInstance && mapCenterMarker && typeof google !== 'undefined') {
+                    google.maps.event.trigger(mapInstance, 'resize');
+                    const centerPos = mapCenterMarker.getPosition();
                     if (polygonPoints.length > 0 && coveragePolygon) {
-                        mapInstance.fitBounds(coveragePolygon.getBounds().extend(mapCenterMarker.getLatLng()), { padding: [30, 30], maxZoom: 14 });
-                    } else {
-                        mapInstance.setView(mapCenterMarker.getLatLng(), 11);
+                        const bounds = new google.maps.LatLngBounds();
+                        if (centerPos) bounds.extend(centerPos);
+                        polygonPoints.forEach(p => bounds.extend(p));
+                        mapInstance.fitBounds(bounds);
+                    } else if (centerPos) {
+                        mapInstance.setCenter(centerPos);
+                        mapInstance.setZoom(11);
                     }
                 }
             }, 120);
         }
 
-        // When switching to step 4, update the Review Summary Card
-        if (currentStep === 4) {
+        // When switching to step 5, update the Review Summary Card & render Map
+        if (currentStep === 5) {
             updateReviewSummary();
+            updateLivePreview();
+            setTimeout(() => renderReviewMapInto('step5ReviewMap'), 80);
         }
 
         // Auto-save draft on step navigation
@@ -1107,10 +1285,23 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Smooth scroll to top of wizard
         const stepperCard = document.querySelector('.wizard-stepper-card');
-        if (stepperCard) {
+        if (stepperCard && !skipValidation) {
             stepperCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
     };
+
+    // Restore last active step on page refresh
+    try {
+        // Always start on Step 1 on page refresh (draft data is still restored)
+        try { sessionStorage.removeItem(STEP_STORAGE_KEY); } catch (_) {}
+    } catch (_) {}
+
+    const userFormEl = document.getElementById('userForm');
+    if (userFormEl) {
+        userFormEl.addEventListener('submit', () => {
+            try { sessionStorage.removeItem(STEP_STORAGE_KEY); } catch (_) {}
+        });
+    }
 
     function updateReviewSummary() {
         if (revName) revName.textContent = nameInput?.value.trim() || '—';
@@ -1141,8 +1332,97 @@ document.addEventListener('DOMContentLoaded', () => {
         if (revCoords) revCoords.textContent = `${lat}, ${lng}`;
 
         if (docsContainer && revDocsSummary) {
-            const count = docsContainer.querySelectorAll('.doc-item-card').length;
-            revDocsSummary.textContent = `${count} Verification Document(s) attached`;
+            const cards = docsContainer.querySelectorAll('.doc-item-card');
+            revDocsSummary.textContent = `${cards.length} Document(s)`;
+
+            const revHeaderName = document.getElementById('revHeaderName');
+            const revHeaderSub = document.getElementById('revHeaderSub');
+            if (revHeaderName) revHeaderName.textContent = nameInput?.value.trim() || 'New User';
+            if (revHeaderSub) revHeaderSub.textContent = `${roleSelect?.options[roleSelect.selectedIndex]?.text || 'Distributor'}${distCodeInput?.value.trim() ? ' • ' + distCodeInput.value.trim() : ''}`;
+
+            const revAvatarImg = document.getElementById('revAvatarImg');
+            const revAvatarFallback = document.getElementById('revAvatarFallback');
+            if (revAvatarImg && revAvatarFallback) {
+                if (avatarPreviewImg && avatarPreviewImg.src && avatarPreviewImg.style.display !== 'none') {
+                    revAvatarImg.src = avatarPreviewImg.src;
+                    revAvatarImg.style.display = 'block';
+                    revAvatarFallback.style.display = 'none';
+                } else {
+                    revAvatarImg.style.display = 'none';
+                    revAvatarFallback.style.display = 'flex';
+                    revAvatarFallback.textContent = (nameInput?.value.trim() || 'U').substring(0, 1).toUpperCase();
+                }
+            }
+
+            const tbody = document.getElementById('revDocsTableBody');
+            const visualBox = document.getElementById('revDocsVisualPreview');
+            if (tbody) {
+                tbody.innerHTML = '';
+                if (visualBox) visualBox.innerHTML = '';
+                let hasAnyFile = false;
+
+                cards.forEach((card, idx) => {
+                    const typeSel = card.querySelector('.doc-type-select');
+                    const typeLabel = typeSel ? typeSel.options[typeSel.selectedIndex]?.text || typeSel.value : 'Document';
+                    const numVal = card.querySelector('.doc-number-input')?.value.trim() || '—';
+                    const verifyBadge = card.querySelector('.kyc-verify-badge');
+                    const verifyHtml = (verifyBadge && verifyBadge.style.display !== 'none')
+                        ? `<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:${verifyBadge.style.background};color:${verifyBadge.style.color};border:${verifyBadge.style.border};">${verifyBadge.textContent}</span>`
+                        : '<span style="color:#94A3B8;font-size:11.5px;">Not entered</span>';
+
+                    const thumb = card.querySelector('.kyc-thumb');
+                    const fileName = card.querySelector('.kyc-file-name')?.textContent.trim() || '';
+                    const existingUrl = card.querySelector('.kyc-dropzone')?.getAttribute('data-existing-url') || '';
+
+                    const tr = document.createElement('tr');
+                    tr.style.borderBottom = idx < cards.length - 1 ? '1px solid #E2E8F0' : 'none';
+                    tr.innerHTML = `
+                        <td style="padding:9px 10px;border-right:1px solid #E2E8F0;font-weight:700;color:#64748B;">${idx + 1}</td>
+                        <td style="padding:9px 10px;border-right:1px solid #E2E8F0;font-weight:700;color:#0F172A;">${typeLabel}</td>
+                        <td style="padding:9px 10px;border-right:1px solid #E2E8F0;font-family:monospace;font-weight:700;color:#1E293B;">${numVal}</td>
+                        <td style="padding:9px 10px;">${verifyHtml}</td>
+                    `;
+                    tbody.appendChild(tr);
+
+                    if (visualBox) {
+                        if (thumb && thumb.src && thumb.style.display !== 'none') {
+                            hasAnyFile = true;
+                            visualBox.insertAdjacentHTML('beforeend', `
+                                <div style="border:1px solid #E2E8F0;border-radius:10px;padding:8px;background:#F8FAFC;">
+                                    <div style="font-size:11px;font-weight:700;color:#475569;margin-bottom:6px;">#${idx + 1} • ${typeLabel}</div>
+                                    <img src="${thumb.src}" style="width:100%;max-height:130px;object-fit:cover;border-radius:8px;border:1px solid #CBD5E1;">
+                                    <div style="font-size:11px;color:#0F172A;font-weight:600;margin-top:4px;word-break:break-all;">${fileName}</div>
+                                </div>
+                            `);
+                        } else if (existingUrl) {
+                            hasAnyFile = true;
+                            const isImg = /\.(png|jpe?g|webp|gif)$/i.test(existingUrl);
+                            visualBox.insertAdjacentHTML('beforeend', `
+                                <div style="border:1px solid #E2E8F0;border-radius:10px;padding:8px;background:#F8FAFC;">
+                                    <div style="font-size:11px;font-weight:700;color:#475569;margin-bottom:6px;">#${idx + 1} • ${typeLabel}</div>
+                                    ${isImg ? `<img src="${existingUrl}" style="width:100%;max-height:130px;object-fit:cover;border-radius:8px;border:1px solid #CBD5E1;">` : ''}
+                                    <div style="margin-top:6px;"><a href="${existingUrl}" target="_blank" style="font-size:11.5px;font-weight:700;color:#1D4ED8;">Open Saved File &rarr;</a></div>
+                                </div>
+                            `);
+                        } else if (fileName && fileName !== 'Attached Document') {
+                            hasAnyFile = true;
+                            visualBox.insertAdjacentHTML('beforeend', `
+                                <div style="border:1px solid #E2E8F0;border-radius:10px;padding:8px;background:#F8FAFC;display:flex;align-items:center;gap:8px;">
+                                    <span style="padding:4px 8px;border-radius:6px;background:#EFF6FF;color:#1D4ED8;font-size:10.5px;font-weight:800;">PDF/DOC</span>
+                                    <div style="min-width:0;">
+                                        <div style="font-size:11px;font-weight:700;color:#475569;">#${idx + 1} • ${typeLabel}</div>
+                                        <div style="font-size:11.5px;font-weight:600;color:#0F172A;word-break:break-all;">${fileName}</div>
+                                    </div>
+                                </div>
+                            `);
+                        }
+                    }
+                });
+
+                if (visualBox && !hasAnyFile) {
+                    visualBox.innerHTML = '<div style="font-size:12px;color:#94A3B8;text-align:center;padding:12px;">No files uploaded yet.</div>';
+                }
+            }
         }
     }
 
@@ -1165,9 +1445,19 @@ document.addEventListener('DOMContentLoaded', () => {
             shop_name: shopInput?.value || '',
             territory_name: territoryInput?.value || '',
             shop_address: shopAddressInput?.value || '',
-            radius_km: radiusKmInput?.value || '50',
+            radius_km: radiusKmInput?.value || '0',
+            assigned_radius_m: assignedRadiusMInput?.value || '0',
+            coverage_polygon: coveragePolygonInput?.value || '',
             latitude: inputLat?.value || '26.912400',
             longitude: inputLng?.value || '75.787300',
+            is_verified: document.getElementById('isVerifiedCheck')?.checked ?? true,
+            is_active: document.getElementById('isActiveCheck')?.checked ?? true,
+            documents_meta: docsContainer
+                ? Array.from(docsContainer.querySelectorAll('.doc-item-card')).map(card => ({
+                      type: card.querySelector('.doc-type-select')?.value || 'aadhaar',
+                      number: card.querySelector('.doc-number-input')?.value || '',
+                  }))
+                : [],
             currentStep: currentStep,
             savedAt: new Date().toLocaleString()
         };
@@ -1199,6 +1489,13 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    window.clearEntireFormDraft = function() {
+        if (!confirm('Clear all entered form & map data and start fresh from Step 1?')) return;
+        try { localStorage.removeItem(DRAFT_KEY); } catch (_) {}
+        try { sessionStorage.removeItem(STEP_STORAGE_KEY); } catch (_) {}
+        window.location.href = window.location.pathname;
+    };
+
     window.clearApplicationDraft = function() {
         if (confirm('Are you sure you want to clear your saved draft?')) {
             localStorage.removeItem(DRAFT_KEY);
@@ -1207,28 +1504,30 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
-    // Check existing draft on load (for new user creation)
-    @if (! $user->exists)
+    // Check existing draft on load (for new user creation) and auto-restore on refresh
+    @if (! $user->exists && ! old('name'))
     try {
         const existingDraftRaw = localStorage.getItem(DRAFT_KEY);
         if (existingDraftRaw) {
             const draft = JSON.parse(existingDraftRaw);
-            if (draft && (draft.name || draft.email || draft.pincode)) {
+            if (draft && (draft.name || draft.email || draft.pincode || draft.coverage_polygon)) {
+                setTimeout(() => {
+                    restoreDraft(draft);
+                    if (currentStep === 5) renderReviewMapInto('step5ReviewMap');
+                }, 150);
                 if (draftTimeSaved) draftTimeSaved.textContent = draft.savedAt || 'recently';
                 if (draftAlertBanner) draftAlertBanner.style.display = 'flex';
-
                 if (btnRestoreDraft) {
                     btnRestoreDraft.onclick = () => {
                         restoreDraft(draft);
                         draftAlertBanner.style.display = 'none';
-                        if (window.toastSuccess) window.toastSuccess('Draft restored successfully!');
                     };
                 }
-
                 if (btnDiscardDraft) {
                     btnDiscardDraft.onclick = () => {
                         localStorage.removeItem(DRAFT_KEY);
                         draftAlertBanner.style.display = 'none';
+                        location.reload();
                     };
                 }
             }
@@ -1258,23 +1557,61 @@ document.addEventListener('DOMContentLoaded', () => {
         if (draft.territory_name && territoryInput) territoryInput.value = draft.territory_name;
         if (draft.shop_address && shopAddressInput) shopAddressInput.value = draft.shop_address;
 
-        if (draft.radius_km) {
-            const rad = parseFloat(draft.radius_km);
-            if (!isNaN(rad)) window.setRadiusPreset(rad);
-        }
-
         if (draft.latitude && draft.longitude) {
             const lat = parseFloat(draft.latitude);
             const lng = parseFloat(draft.longitude);
             if (!isNaN(lat) && !isNaN(lng)) {
+                if (inputLat) inputLat.value = lat.toFixed(6);
+                if (inputLng) inputLng.value = lng.toFixed(6);
+                if (mapDisplayCoords) mapDisplayCoords.textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
                 if (window.__setMapCenter) window.__setMapCenter(lat, lng);
             }
         }
 
-        updateLivePreview();
+        if (draft.coverage_polygon && coveragePolygonInput) {
+            coveragePolygonInput.value = draft.coverage_polygon;
+            if (typeof addBoundaryPoint === 'function' && polygonPoints.length === 0) {
+                try {
+                    const pts = JSON.parse(draft.coverage_polygon);
+                    if (Array.isArray(pts)) {
+                        pts.forEach(pt => {
+                            const pLat = parseFloat(pt.lat !== undefined ? pt.lat : pt[0]);
+                            const pLng = parseFloat(pt.lng !== undefined ? pt.lng : pt[1]);
+                            if (!isNaN(pLat) && !isNaN(pLng)) {
+                                addBoundaryPoint({ lat: pLat, lng: pLng });
+                            }
+                        });
+                    }
+                } catch (_) {}
+            }
+        }
 
-        if (draft.currentStep && draft.currentStep > 1) {
-            window.navigateToStep(draft.currentStep);
+        if (Array.isArray(draft.documents_meta) && docsContainer) {
+            const cards = docsContainer.querySelectorAll('.doc-item-card');
+            draft.documents_meta.forEach((docMeta, idx) => {
+                if (idx >= cards.length && cloneDocBtn) {
+                    cloneDocBtn.click();
+                }
+                const targetCard = docsContainer.querySelectorAll('.doc-item-card')[idx];
+                if (targetCard) {
+                    const typeEl = targetCard.querySelector('.doc-type-select');
+                    const numEl = targetCard.querySelector('.doc-number-input');
+                    if (typeEl && docMeta.type) typeEl.value = docMeta.type;
+                    if (numEl && docMeta.number) numEl.value = docMeta.number;
+                    if (typeof validateKycNumber === 'function') validateKycNumber(targetCard);
+                }
+            });
+        }
+
+        const verChk = document.getElementById('isVerifiedCheck');
+        const actChk = document.getElementById('isActiveCheck');
+        if (verChk && typeof draft.is_verified === 'boolean') verChk.checked = draft.is_verified;
+        if (actChk && typeof draft.is_active === 'boolean') actChk.checked = draft.is_active;
+
+        updateLivePreview();
+        updateReviewSummary();
+        if (currentStep === 5) {
+            setTimeout(() => renderReviewMapInto('step5ReviewMap'), 80);
         }
     }
 
@@ -1395,15 +1732,32 @@ document.addEventListener('DOMContentLoaded', () => {
         triggerAutoSave();
     }
 
+    function haversineMeters(p1, p2) {
+        const toRad = (v) => (v * Math.PI) / 180;
+        const R = 6371000;
+        const dLat = toRad(p2.lat - p1.lat);
+        const dLng = toRad(p2.lng - p1.lng);
+        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(toRad(p1.lat)) * Math.cos(toRad(p2.lat)) *
+            Math.sin(dLng / 2) * Math.sin(dLng / 2);
+        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function getCenterCoords() {
+        if (!mapCenterMarker) return null;
+        const pos = mapCenterMarker.getPosition();
+        return pos ? { lat: pos.lat(), lng: pos.lng() } : null;
+    }
+
     function recalculateMaxReach() {
-        if (!mapCenterMarker || polygonPoints.length === 0) {
+        const center = getCenterCoords();
+        if (!center || polygonPoints.length === 0) {
             syncCoverageInputs('0', 0);
             return;
         }
-        const center = mapCenterMarker.getLatLng();
         let maxDistMeters = 0;
         polygonPoints.forEach(pt => {
-            const d = center.distanceTo(pt);
+            const d = haversineMeters(center, pt);
             if (d > maxDistMeters) maxDistMeters = d;
         });
         const maxKm = (maxDistMeters / 1000).toFixed(1);
@@ -1411,70 +1765,90 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function renderPolygon() {
-        if (!mapInstance) return;
+        if (!mapInstance || typeof google === 'undefined') return;
 
         if (coveragePolygon) {
-            mapInstance.removeLayer(coveragePolygon);
+            coveragePolygon.setMap(null);
             coveragePolygon = null;
         }
 
         if (polygonPoints.length >= 3) {
-            coveragePolygon = L.polygon(polygonPoints, {
-                color: '#DC2626',
-                weight: 2.5,
+            coveragePolygon = new google.maps.Polygon({
+                paths: polygonPoints,
+                strokeColor: '#DC2626',
+                strokeOpacity: 0.9,
+                strokeWeight: 2.5,
                 fillColor: '#EF4444',
                 fillOpacity: 0.18,
-                dashArray: '5, 5'
-            }).addTo(mapInstance);
+                clickable: false,
+                map: mapInstance,
+            });
         } else if (polygonPoints.length === 2) {
-            coveragePolygon = L.polyline(polygonPoints, {
-                color: '#DC2626',
-                weight: 2.5,
-                dashArray: '5, 5'
-            }).addTo(mapInstance);
+            coveragePolygon = new google.maps.Polyline({
+                path: polygonPoints,
+                strokeColor: '#DC2626',
+                strokeOpacity: 0.9,
+                strokeWeight: 2.5,
+                clickable: false,
+                map: mapInstance,
+            });
         }
         serializePolygon();
     }
 
     function updatePointDottedLine(index) {
-        if (!mapInstance || !mapCenterMarker) return;
-        const center = mapCenterMarker.getLatLng();
+        if (!mapInstance || !mapCenterMarker || typeof google === 'undefined') return;
+        const center = getCenterCoords();
         const pt = polygonPoints[index];
-        if (!pt) return;
+        if (!center || !pt) return;
 
-        const distMeters = center.distanceTo(pt);
+        const distMeters = haversineMeters(center, pt);
         const distKm = (distMeters / 1000).toFixed(1);
 
-        // Dotted line
         if (!pointDottedLines[index]) {
-            pointDottedLines[index] = L.polyline([center, pt], {
-                color: '#EF4444',
-                dashArray: '6, 6',
-                weight: 2.5,
-                opacity: 0.95
-            }).addTo(mapInstance);
+            pointDottedLines[index] = new google.maps.Polyline({
+                path: [center, pt],
+                strokeColor: '#EF4444',
+                strokeOpacity: 0,
+                icons: [{
+                    icon: { path: 'M 0,-1 0,1', strokeOpacity: 1, strokeWeight: 2.5, scale: 3 },
+                    offset: '0',
+                    repeat: '12px',
+                }],
+                clickable: false,
+                map: mapInstance,
+            });
         } else {
-            pointDottedLines[index].setLatLngs([center, pt]);
+            pointDottedLines[index].setPath([center, pt]);
         }
 
-        // Midpoint distance badge
-        const midLat = (center.lat + pt.lat) / 2;
-        const midLng = (center.lng + pt.lng) / 2;
-        const badgeIcon = L.divIcon({
-            className: 'dotted-line-distance-badge',
-            html: `<span>📏 ${distKm} KM from Main Pin</span>`,
-            iconSize: [160, 24],
-            iconAnchor: [80, 12]
-        });
-
+        const midPos = { lat: (center.lat + pt.lat) / 2, lng: (center.lng + pt.lng) / 2 };
         if (!pointDistanceBadges[index]) {
-            pointDistanceBadges[index] = L.marker([midLat, midLng], {
-                icon: badgeIcon,
-                interactive: false
-            }).addTo(mapInstance);
+            pointDistanceBadges[index] = new google.maps.Marker({
+                position: midPos,
+                map: mapInstance,
+                clickable: false,
+                icon: {
+                    path: google.maps.SymbolPath.CIRCLE,
+                    scale: 0,
+                },
+                label: {
+                    text: `${distKm} KM`,
+                    color: '#991B1B',
+                    fontSize: '10px',
+                    fontWeight: '800',
+                    className: 'gmap-dist-label',
+                },
+            });
         } else {
-            pointDistanceBadges[index].setLatLng([midLat, midLng]);
-            pointDistanceBadges[index].setIcon(badgeIcon);
+            pointDistanceBadges[index].setPosition(midPos);
+            pointDistanceBadges[index].setLabel({
+                text: `${distKm} KM`,
+                color: '#991B1B',
+                fontSize: '10px',
+                fontWeight: '800',
+                className: 'gmap-dist-label',
+            });
         }
     }
 
@@ -1486,85 +1860,77 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function updateGuideLine(targetLatLng) {
-        if (!mapInstance || !mapCenterMarker || currentDrawMode !== 'draw_points') {
+        if (!mapInstance || !mapCenterMarker || currentDrawMode !== 'draw_points' || typeof google === 'undefined') {
             hideGuideLine();
             return;
         }
-        const center = mapCenterMarker.getLatLng();
-        const distMeters = center.distanceTo(targetLatLng);
-        const distKm = (distMeters / 1000).toFixed(1);
+        const center = getCenterCoords();
+        if (!center) return;
 
         if (!guideDottedLine) {
-            guideDottedLine = L.polyline([center, targetLatLng], {
-                color: '#DC2626',
-                dashArray: '4, 6',
-                weight: 2,
-                opacity: 0.85
-            }).addTo(mapInstance);
+            guideDottedLine = new google.maps.Polyline({
+                path: [center, targetLatLng],
+                strokeColor: '#DC2626',
+                strokeOpacity: 0,
+                icons: [{
+                    icon: { path: 'M 0,-1 0,1', strokeOpacity: 0.85, strokeWeight: 2, scale: 3 },
+                    offset: '0',
+                    repeat: '10px',
+                }],
+                clickable: false,
+                map: mapInstance,
+            });
         } else {
-            guideDottedLine.setLatLngs([center, targetLatLng]);
-        }
-
-        const badgeIcon = L.divIcon({
-            className: 'dotted-line-distance-badge',
-            html: `<span>📏 ${distKm} KM from Main Pin</span>`,
-            iconSize: [160, 24],
-            iconAnchor: [80, 12]
-        });
-
-        const midLat = (center.lat + targetLatLng.lat) / 2;
-        const midLng = (center.lng + targetLatLng.lng) / 2;
-
-        if (!guideDistanceBadge) {
-            guideDistanceBadge = L.marker([midLat, midLng], {
-                icon: badgeIcon,
-                interactive: false
-            }).addTo(mapInstance);
-        } else {
-            guideDistanceBadge.setLatLng([midLat, midLng]);
-            guideDistanceBadge.setIcon(badgeIcon);
+            guideDottedLine.setPath([center, targetLatLng]);
         }
     }
 
     function hideGuideLine() {
-        if (guideDottedLine && mapInstance) {
-            mapInstance.removeLayer(guideDottedLine);
+        if (guideDottedLine) {
+            guideDottedLine.setMap(null);
             guideDottedLine = null;
         }
-        if (guideDistanceBadge && mapInstance) {
-            mapInstance.removeLayer(guideDistanceBadge);
+        if (guideDistanceBadge) {
+            guideDistanceBadge.setMap(null);
             guideDistanceBadge = null;
         }
     }
 
     function addBoundaryPoint(latlng) {
-        if (!mapInstance || !mapCenterMarker) return;
-
+        if (!mapInstance || !mapCenterMarker || typeof google === 'undefined') return;
+        const pt = { lat: Number(latlng.lat), lng: Number(latlng.lng) };
         const index = polygonPoints.length;
-        polygonPoints.push(latlng);
+        polygonPoints.push(pt);
 
-        const vertexIcon = L.divIcon({
-            className: 'custom-radius-handle',
-            html: `<div class="vertex-drag-knob" title="Boundary Point #${index + 1} (Drag to reshape)">${index + 1}</div>`,
-            iconSize: [26, 26],
-            iconAnchor: [13, 13]
+        const marker = new google.maps.Marker({
+            position: pt,
+            map: mapInstance,
+            draggable: true,
+            title: `Boundary Point #${index + 1} (Drag to reshape)`,
+            label: {
+                text: String(index + 1),
+                color: '#FFFFFF',
+                fontSize: '11px',
+                fontWeight: '800',
+            },
+            icon: {
+                path: google.maps.SymbolPath.CIRCLE,
+                scale: 11,
+                fillColor: '#1E3A8A',
+                fillOpacity: 1,
+                strokeColor: '#FFFFFF',
+                strokeWeight: 2,
+            },
         });
 
-        const marker = L.marker(latlng, {
-            draggable: true,
-            icon: vertexIcon,
-            title: `Boundary Point #${index + 1} (Drag to reshape)`
-        }).addTo(mapInstance);
-
-        marker.on('drag', function(e) {
-            const newPos = e.target.getLatLng();
-            polygonPoints[index] = newPos;
+        marker.addListener('drag', function(e) {
+            polygonPoints[index] = { lat: e.latLng.lat(), lng: e.latLng.lng() };
             renderPolygon();
             updatePointDottedLine(index);
             recalculateMaxReach();
         });
 
-        marker.on('dragend', function() {
+        marker.addListener('dragend', function() {
             triggerAutoSave();
         });
 
@@ -1574,8 +1940,9 @@ document.addEventListener('DOMContentLoaded', () => {
         renderPolygon();
         recalculateMaxReach();
 
-        const distKm = (mapCenterMarker.getLatLng().distanceTo(latlng) / 1000).toFixed(1);
-        showMapLocationStatus(`✓ Boundary Point #${polygonPoints.length} added (${distKm} KM from Main Pin). Click more points around the area to complete custom territory.`, 'success');
+        const center = getCenterCoords();
+        const distKm = center ? (haversineMeters(center, pt) / 1000).toFixed(1) : '0.0';
+        showMapLocationStatus(`✓ Boundary Point #${polygonPoints.length} added (${distKm} KM from Main Pin).`, 'success');
     }
 
     window.undoLastPoint = function() {
@@ -1586,13 +1953,13 @@ document.addEventListener('DOMContentLoaded', () => {
         polygonPoints.pop();
 
         const marker = polygonMarkers.pop();
-        if (marker && mapInstance) mapInstance.removeLayer(marker);
+        if (marker) marker.setMap(null);
 
         const line = pointDottedLines.pop();
-        if (line && mapInstance) mapInstance.removeLayer(line);
+        if (line) line.setMap(null);
 
         const badge = pointDistanceBadges.pop();
-        if (badge && mapInstance) mapInstance.removeLayer(badge);
+        if (badge) badge.setMap(null);
 
         renderPolygon();
         recalculateMaxReach();
@@ -1601,25 +1968,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
     window.clearAllBoundaryPoints = function() {
         polygonPoints = [];
-        polygonMarkers.forEach(m => mapInstance && mapInstance.removeLayer(m));
+        polygonMarkers.forEach(m => m.setMap(null));
         polygonMarkers = [];
-        pointDottedLines.forEach(l => mapInstance && mapInstance.removeLayer(l));
+        pointDottedLines.forEach(l => l.setMap(null));
         pointDottedLines = [];
-        pointDistanceBadges.forEach(b => mapInstance && mapInstance.removeLayer(b));
+        pointDistanceBadges.forEach(b => b.setMap(null));
         pointDistanceBadges = [];
 
-        if (coveragePolygon && mapInstance) {
-            mapInstance.removeLayer(coveragePolygon);
+        if (coveragePolygon) {
+            coveragePolygon.setMap(null);
             coveragePolygon = null;
         }
 
         hideGuideLine();
 
         if (coveragePolygonInput) coveragePolygonInput.value = '';
-        if (boundaryPointsCountBadge) boundaryPointsCountBadge.textContent = '0 Points Added';
         syncCoverageInputs('0', 0);
 
-        showMapLocationStatus('🔄 Custom territory boundary cleared. Click anywhere on the map to add fresh points (No Circle).', 'info');
+        showMapLocationStatus('🔄 Custom territory boundary cleared. Click anywhere on the map to add fresh points.', 'info');
         window.setDrawMode('draw_points');
     };
 
@@ -1631,12 +1997,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if (mode === 'draw_points') {
             if (btnAdd) btnAdd.classList.add('active');
             if (btnPin) btnPin.classList.remove('active');
-            if (mapCenterMarker) mapCenterMarker.dragging.disable();
-            showMapLocationStatus('✏️ Custom Area Mode: Map par click karke alag-alag boundary points lagayein. Dotted line center pin se distance batayegi.', 'info');
+            if (mapCenterMarker) mapCenterMarker.setDraggable(false);
+            showMapLocationStatus('✏️ Custom Area Mode: Map par click karke alag-alag boundary points lagayein.', 'info');
         } else if (mode === 'move_pin') {
             if (btnAdd) btnAdd.classList.remove('active');
             if (btnPin) btnPin.classList.add('active');
-            if (mapCenterMarker) mapCenterMarker.dragging.enable();
+            if (mapCenterMarker) mapCenterMarker.setDraggable(true);
             hideGuideLine();
             showMapLocationStatus('📍 Move Pin Mode: Center Hub pin ko drag karein ya map par click karke nayi hub position set karein.', 'info');
         }
@@ -1653,84 +2019,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const initMap = () => {
         const mapEl = document.getElementById('distributorMap');
-        if (!mapEl || typeof L === 'undefined') return;
+        if (!mapEl || typeof google === 'undefined' || !google.maps) return;
 
         let curLat = parseFloat(inputLat?.value) || 26.912400;
         let curLng = parseFloat(inputLng?.value) || 75.787300;
 
-        delete L.Icon.Default.prototype._getIconUrl;
-        L.Icon.Default.mergeOptions({
-            iconRetinaUrl: '/vendor/leaflet/images/marker-icon-2x.png',
-            iconUrl: '/vendor/leaflet/images/marker-icon.png',
-            shadowUrl: '/vendor/leaflet/images/marker-shadow.png',
-        });
-
         try {
-            mapInstance = L.map('distributorMap', {
-                zoomControl: false,
-                scrollWheelZoom: true,
-                smoothWheelZoom: true,
-                doubleClickZoom: false,
-                touchZoom: true,
-                boxZoom: true,
-            }).setView([curLat, curLng], 10);
-
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution: '&copy; OpenStreetMap',
-                maxZoom: 18,
-            }).addTo(mapInstance);
-
-            // Center Distribution Hub Pin (📍 Custom REDYON Pin)
-            const pinIcon = L.divIcon({
-                className: 'custom-pin-marker',
-                html: '<div class="pin-marker-core" title="Center Distribution Hub (Drag to move in Pin mode)"></div>',
-                iconSize: [36, 36],
-                iconAnchor: [18, 36]
+            mapInstance = new google.maps.Map(mapEl, {
+                center: { lat: curLat, lng: curLng },
+                zoom: 11,
+                mapTypeId: google.maps.MapTypeId.ROADMAP,
+                disableDefaultUI: true,
+                gestureHandling: 'greedy',
             });
 
-            mapCenterMarker = L.marker([curLat, curLng], {
-                draggable: false, // Enabled when in 'move_pin' mode
-                icon: pinIcon,
-                title: 'Center Distribution Pin'
-            }).addTo(mapInstance);
-
-            // Center Pin drag events
-            mapCenterMarker.on('drag', function(e) {
-                const pos = e.target.getLatLng();
-                if (inputLat) inputLat.value = pos.lat.toFixed(6);
-                if (inputLng) inputLng.value = pos.lng.toFixed(6);
-                if (mapDisplayCoords) mapDisplayCoords.textContent = `${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}`;
-                updateAllPointDottedLines();
+            mapCenterMarker = new google.maps.Marker({
+                position: { lat: curLat, lng: curLng },
+                map: mapInstance,
+                draggable: false,
+                title: 'Center Distribution Pin',
             });
 
-            mapCenterMarker.on('dragend', function(e) {
-                const pos = e.target.getLatLng();
-                updateCoords(pos.lat, pos.lng, false);
-                showMapLocationStatus(`📍 Main Pin moved to ${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}`, 'success');
-            });
-
-            // Live Cursor Move for Dotted Line
-            mapInstance.on('mousemove', function(e) {
-                if (currentDrawMode === 'draw_points') {
-                    updateGuideLine(e.latlng);
-                }
-            });
-
-            mapInstance.on('mouseout', function() {
-                hideGuideLine();
-            });
-
-            // Map Click: Add point (in draw_points mode) or reposition main pin (in move_pin mode)
-            mapInstance.on('click', function(e) {
-                if (currentDrawMode === 'move_pin') {
-                    updateCoords(e.latlng.lat, e.latlng.lng, false);
-                    showMapLocationStatus(`📍 Main Pin pinned at ${e.latlng.lat.toFixed(5)}, ${e.latlng.lng.toFixed(5)}`, 'success');
-                } else if (currentDrawMode === 'draw_points') {
-                    addBoundaryPoint(e.latlng);
-                }
-            });
-
-            // Update Coordinates helper
             const updateCoords = (lat, lng, fly = false, zoomLevel = null) => {
                 const formattedLat = parseFloat(lat).toFixed(6);
                 const formattedLng = parseFloat(lng).toFixed(6);
@@ -1740,36 +2049,83 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (mapDisplayCoords) mapDisplayCoords.textContent = `${parseFloat(lat).toFixed(5)}, ${parseFloat(lng).toFixed(5)}`;
 
                 if (mapCenterMarker) {
-                    mapCenterMarker.setLatLng([lat, lng]);
+                    mapCenterMarker.setPosition({ lat: parseFloat(lat), lng: parseFloat(lng) });
                 }
 
                 updateAllPointDottedLines();
 
                 if (mapInstance) {
                     if (zoomLevel) {
-                        mapInstance.flyTo([lat, lng], zoomLevel);
+                        mapInstance.panTo({ lat: parseFloat(lat), lng: parseFloat(lng) });
+                        mapInstance.setZoom(zoomLevel);
                     } else if (fly) {
                         if (polygonPoints.length > 0 && coveragePolygon) {
-                            mapInstance.fitBounds(coveragePolygon.getBounds().extend([lat, lng]), { padding: [30, 30], maxZoom: 14 });
+                            const bounds = new google.maps.LatLngBounds();
+                            bounds.extend({ lat: parseFloat(lat), lng: parseFloat(lng) });
+                            polygonPoints.forEach(p => bounds.extend(p));
+                            mapInstance.fitBounds(bounds);
                         } else {
-                            mapInstance.flyTo([lat, lng], 12);
+                            mapInstance.panTo({ lat: parseFloat(lat), lng: parseFloat(lng) });
+                            mapInstance.setZoom(12);
                         }
                     }
                 }
                 triggerAutoSave();
             };
 
-            // Zoom & Control buttons
-            if (btnZoomIn) btnZoomIn.onclick = (e) => { e.preventDefault(); mapInstance.zoomIn(); };
-            if (btnZoomOut) btnZoomOut.onclick = (e) => { e.preventDefault(); mapInstance.zoomOut(); };
+            mapCenterMarker.addListener('drag', function(e) {
+                const lat = e.latLng.lat();
+                const lng = e.latLng.lng();
+                if (inputLat) inputLat.value = lat.toFixed(6);
+                if (inputLng) inputLng.value = lng.toFixed(6);
+                if (mapDisplayCoords) mapDisplayCoords.textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+                updateAllPointDottedLines();
+            });
+
+            mapCenterMarker.addListener('dragend', function(e) {
+                const lat = e.latLng.lat();
+                const lng = e.latLng.lng();
+                updateCoords(lat, lng, false);
+                showMapLocationStatus(`📍 Main Pin moved to ${lat.toFixed(5)}, ${lng.toFixed(5)}`, 'success');
+            });
+
+            mapInstance.addListener('mousemove', function(e) {
+                if (currentDrawMode === 'draw_points' && e.latLng) {
+                    updateGuideLine({ lat: e.latLng.lat(), lng: e.latLng.lng() });
+                }
+            });
+
+            mapInstance.addListener('mouseout', function() {
+                hideGuideLine();
+            });
+
+            mapInstance.addListener('click', function(e) {
+                if (!e.latLng) return;
+                const lat = e.latLng.lat();
+                const lng = e.latLng.lng();
+                if (currentDrawMode === 'move_pin') {
+                    updateCoords(lat, lng, false);
+                    showMapLocationStatus(`📍 Main Pin pinned at ${lat.toFixed(5)}, ${lng.toFixed(5)}`, 'success');
+                } else if (currentDrawMode === 'draw_points') {
+                    addBoundaryPoint({ lat, lng });
+                }
+            });
+
+            if (btnZoomIn) btnZoomIn.onclick = (e) => { e.preventDefault(); mapInstance.setZoom((mapInstance.getZoom() || 11) + 1); };
+            if (btnZoomOut) btnZoomOut.onclick = (e) => { e.preventDefault(); mapInstance.setZoom((mapInstance.getZoom() || 11) - 1); };
             if (btnFitCircle) {
                 btnFitCircle.onclick = (e) => {
                     e.preventDefault();
                     if (mapInstance && mapCenterMarker) {
+                        const centerPos = mapCenterMarker.getPosition();
                         if (polygonPoints.length > 0 && coveragePolygon) {
-                            mapInstance.fitBounds(coveragePolygon.getBounds().extend(mapCenterMarker.getLatLng()), { padding: [30, 30], maxZoom: 14 });
-                        } else {
-                            mapInstance.setView(mapCenterMarker.getLatLng(), 11);
+                            const bounds = new google.maps.LatLngBounds();
+                            if (centerPos) bounds.extend(centerPos);
+                            polygonPoints.forEach(p => bounds.extend(p));
+                            mapInstance.fitBounds(bounds);
+                        } else if (centerPos) {
+                            mapInstance.setCenter(centerPos);
+                            mapInstance.setZoom(11);
                         }
                     }
                 };
@@ -1785,7 +2141,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                 btnMyCurrentGps.disabled = false;
                                 showMapLocationStatus(`✓ Set to device GPS (${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)})`, 'success');
                             },
-                            (err) => {
+                            () => {
                                 alert('Could not access GPS.');
                                 btnMyCurrentGps.disabled = false;
                             },
@@ -1799,7 +2155,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 updateCoords(lat, lng, true, zoomLevel);
             };
 
-            // Load existing coverage polygon if present
             if (coveragePolygonInput && coveragePolygonInput.value) {
                 try {
                     const raw = JSON.parse(coveragePolygonInput.value);
@@ -1808,12 +2163,16 @@ document.addEventListener('DOMContentLoaded', () => {
                             const pLat = parseFloat(pt.lat !== undefined ? pt.lat : pt[0]);
                             const pLng = parseFloat(pt.lng !== undefined ? pt.lng : pt[1]);
                             if (!isNaN(pLat) && !isNaN(pLng)) {
-                                addBoundaryPoint(L.latLng(pLat, pLng));
+                                addBoundaryPoint({ lat: pLat, lng: pLng });
                             }
                         });
                         setTimeout(() => {
-                            if (coveragePolygon && mapInstance) {
-                                mapInstance.fitBounds(coveragePolygon.getBounds().extend(mapCenterMarker.getLatLng()), { padding: [30, 30], maxZoom: 14 });
+                            if (coveragePolygon && mapInstance && mapCenterMarker) {
+                                const bounds = new google.maps.LatLngBounds();
+                                const centerPos = mapCenterMarker.getPosition();
+                                if (centerPos) bounds.extend(centerPos);
+                                polygonPoints.forEach(p => bounds.extend(p));
+                                mapInstance.fitBounds(bounds);
                             }
                         }, 250);
                     }
@@ -1821,7 +2180,20 @@ document.addEventListener('DOMContentLoaded', () => {
                     console.warn('Could not parse coverage_polygon JSON:', err);
                 }
             }
-
+            const hasSavedLocation = {{ ($user->exists && $user->latitude && $user->longitude) || old('latitude') ? 'true' : 'false' }};
+            const hasLocalDraft = !!localStorage.getItem(DRAFT_KEY);
+            if (!hasSavedLocation && !hasLocalDraft && navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                        if (polygonPoints.length === 0) {
+                            updateCoords(pos.coords.latitude, pos.coords.longitude, true, 13);
+                            showMapLocationStatus(`📍 Live GPS location detected (${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)})`, 'success');
+                        }
+                    },
+                    () => {},
+                    { timeout: 8000, enableHighAccuracy: true }
+                );
+            }
         } catch (e) {
             console.warn('Map initialization error:', e);
         }
@@ -2083,7 +2455,7 @@ document.addEventListener('DOMContentLoaded', () => {
         container.style.display = 'block';
     };
 
-    const searchPlaces = async (query, resultsContainer, spinner, onSelect) => {
+    const searchPlaces = async (query, resultsContainer, spinner, onSelect, ignoreRegion = false) => {
         query = (query || '').trim();
         if (query.length < 2) {
             resultsContainer.style.display = 'none';
@@ -2094,11 +2466,11 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             const params = new URLSearchParams({
                 q: query,
-                lat: inputLat?.value || '',
-                lng: inputLng?.value || '',
-                district: districtInput?.value || '',
-                city: citySelect?.value || '',
-                state: stateInput?.value || '',
+                lat: ignoreRegion ? '' : (inputLat?.value || ''),
+                lng: ignoreRegion ? '' : (inputLng?.value || ''),
+                district: ignoreRegion ? '' : (districtInput?.value || ''),
+                city: ignoreRegion ? '' : (citySelect?.value || ''),
+                state: ignoreRegion ? '' : (stateInput?.value || ''),
             });
             const res = await fetch(`/api/places/search?${params.toString()}`);
             if (res.ok) {
@@ -2240,7 +2612,7 @@ document.addEventListener('DOMContentLoaded', () => {
         mapPlaceSearchInput.addEventListener('input', () => {
             clearTimeout(placeSearchTimer);
             placeSearchTimer = setTimeout(() => {
-                searchPlaces(mapPlaceSearchInput.value, mapPlaceSearchResults, mapPlaceSpinner, handlePlaceSelected);
+                searchPlaces(mapPlaceSearchInput.value, mapPlaceSearchResults, mapPlaceSpinner, handlePlaceSelected, true);
             }, 300);
         });
 
@@ -2297,12 +2669,8 @@ document.addEventListener('DOMContentLoaded', () => {
                         sideLiveAvatarImg.style.display = 'block';
                     }
                     if (sideLiveDummyAvatar) sideLiveDummyAvatar.style.display = 'none';
-                    if (removeAvatarBtn) removeAvatarBtn.style.display = 'inline-flex';
+                    if (removeAvatarBtn) removeAvatarBtn.style.display = 'flex';
                     if (removeAvatarInput) removeAvatarInput.value = '0';
-                    if (avatarFileName) {
-                        avatarFileName.textContent = 'Selected: ' + file.name;
-                        avatarFileName.style.display = 'block';
-                    }
                 };
                 reader.readAsDataURL(file);
             }
@@ -2388,20 +2756,252 @@ document.addEventListener('DOMContentLoaded', () => {
                         </select>
                     </div>
                     <div class="form-group" style="margin-bottom:0;">
-                        <label class="form-label">Document Number / ID</label>
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+                            <label class="form-label" style="margin-bottom:0;">Document Number / ID</label>
+                            <span class="kyc-verify-badge" style="display:none;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;"></span>
+                        </div>
                         <input type="text" name="documents[${newIndex}][number]" class="form-control auth-input font-mono doc-number-input" placeholder="e.g. ABCDE1234F">
                     </div>
                 </div>
-                <div class="form-group" style="margin-bottom:0;">
+                <div class="form-group" style="margin-bottom:0;margin-top:12px;">
                     <label class="form-label">Document File (PDF, PNG, JPG, WebP - max 5MB)</label>
-                    <input type="file" name="documents[${newIndex}][file]" class="form-control auth-input" accept=".pdf,image/png,image/jpeg,image/webp" style="height:auto;padding:7px 10px;">
+                    <div class="kyc-dropzone" style="border:1.5px dashed #CBD5E1;border-radius:12px;background:#F8FAFC;padding:14px;text-align:center;cursor:pointer;transition:all 0.18s ease;">
+                        <input type="file" name="documents[${newIndex}][file]" class="kyc-file-input" accept=".pdf,image/png,image/jpeg,image/webp" style="display:none;">
+                        <div class="kyc-dropzone-empty">
+                            <div style="width:38px;height:38px;margin:0 auto 8px;border-radius:10px;background:#EFF6FF;color:#1D4ED8;display:flex;align-items:center;justify-content:center;">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                            </div>
+                            <div style="font-size:12.5px;font-weight:700;color:#0F172A;">Drag &amp; drop document here, or <span style="color:#1D4ED8;text-decoration:underline;">browse</span></div>
+                            <div style="font-size:11px;color:#64748B;margin-top:2px;">Supports PDF, PNG, JPG, WebP up to 5MB</div>
+                        </div>
+                        <div class="kyc-dropzone-preview" style="display:none;align-items:center;justify-content:space-between;gap:10px;text-align:left;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:10px;padding:8px 10px;">
+                            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                                <img class="kyc-thumb" src="" alt="" style="display:none;width:42px;height:42px;border-radius:8px;object-fit:cover;border:1px solid #E2E8F0;">
+                                <div class="kyc-file-icon" style="width:42px;height:42px;border-radius:8px;background:#EFF6FF;color:#1D4ED8;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;flex-shrink:0;">DOC</div>
+                                <div style="min-width:0;">
+                                    <div class="kyc-file-name" style="font-size:12.5px;font-weight:700;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+                                    <div class="kyc-file-meta" style="font-size:11px;color:#64748B;"></div>
+                                </div>
+                            </div>
+                            <button type="button" class="btn btn-outline btn-xs kyc-clear-file" onclick="event.stopPropagation();" style="padding:4px 8px;font-size:11px;color:#DC2626;border-color:#FECACA;">Change</button>
+                        </div>
+                    </div>
                 </div>
             `;
 
             docsContainer.appendChild(newCard);
+            bindKycCard(newCard);
             updateDocHeadersAndCounts();
             triggerAutoSave();
         });
+    }
+
+    // =========================================================================
+    // Free KYC Format + Checksum Validation & Drag-Drop Upload
+    // =========================================================================
+    const verhoeffD = [
+        [0,1,2,3,4,5,6,7,8,9],[1,2,3,4,0,6,7,8,9,5],[2,3,4,0,1,7,8,9,5,6],
+        [3,4,0,1,2,8,9,5,6,7],[4,0,1,2,3,9,5,6,7,8],[5,9,8,7,6,0,4,3,2,1],
+        [6,5,9,8,7,1,0,4,3,2],[7,6,5,9,8,2,1,0,4,3],[8,7,6,5,9,3,2,1,0,4],
+        [9,8,7,6,5,4,3,2,1,0]
+    ];
+    const verhoeffP = [
+        [0,1,2,3,4,5,6,7,8,9],[1,5,7,6,2,8,3,0,9,4],[5,8,0,3,7,9,6,1,4,2],
+        [8,9,1,6,0,4,3,5,2,7],[9,4,5,3,1,2,6,8,7,0],[4,2,8,6,5,7,3,9,0,1],
+        [2,7,9,3,8,0,6,4,1,5],[7,0,4,6,9,1,3,2,5,8]
+    ];
+    function isValidAadhaarVerhoeff(num) {
+        if (!/^[2-9][0-9]{11}$/.test(num)) return false;
+        let c = 0;
+        const rev = num.split('').reverse().map(Number);
+        for (let i = 0; i < rev.length; i++) {
+            c = verhoeffD[c][verhoeffP[i % 8][rev[i]]];
+        }
+        return c === 0;
+    }
+
+    function isValidGstinChecksum(gst) {
+        if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gst)) return false;
+        const chars = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        let factor = 2, sum = 0;
+        for (let i = 13; i >= 0; i--) {
+            const code = chars.indexOf(gst[i]);
+            let addend = factor * code;
+            factor = factor === 2 ? 1 : 2;
+            addend = Math.floor(addend / 36) + (addend % 36);
+            sum += addend;
+        }
+        const checkCode = (36 - (sum % 36)) % 36;
+        return chars[checkCode] === gst[14];
+    }
+
+    function validateKycNumber(card) {
+        const typeEl = card.querySelector('.doc-type-select');
+        const numEl = card.querySelector('.doc-number-input');
+        const badge = card.querySelector('.kyc-verify-badge');
+        if (!typeEl || !numEl || !badge) return;
+
+        const type = typeEl.value;
+        let raw = numEl.value.trim();
+        if (!raw) {
+            badge.style.display = 'none';
+            numEl.style.borderColor = '';
+            return;
+        }
+
+        let valid = false;
+        let msg = '';
+        if (type === 'aadhaar') {
+            const digits = raw.replace(/\D/g, '');
+            if (digits.length === 12) {
+                valid = isValidAadhaarVerhoeff(digits);
+                msg = valid ? '✓ Valid Aadhaar (UIDAI)' : '✗ Invalid Aadhaar Checksum';
+            } else {
+                msg = `Enter 12 digits (${digits.length}/12)`;
+            }
+        } else if (type === 'pan') {
+            const pan = raw.toUpperCase().replace(/\s+/g, '');
+            numEl.value = pan;
+            valid = /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan);
+            const types = { P: 'Individual', C: 'Company', F: 'Firm', H: 'HUF', T: 'Trust' };
+            msg = valid ? `✓ Valid PAN (${types[pan[3]] || 'Entity'})` : '✗ Format: ABCDE1234F';
+        } else if (type === 'gst') {
+            const gst = raw.toUpperCase().replace(/\s+/g, '');
+            numEl.value = gst;
+            valid = isValidGstinChecksum(gst);
+            msg = valid ? '✓ Valid GSTIN' : '✗ Invalid GSTIN Format/Checksum';
+        } else if (type === 'voter_id') {
+            const v = raw.toUpperCase().replace(/\s+/g, '');
+            numEl.value = v;
+            valid = /^[A-Z]{3}[0-9]{7}$/.test(v);
+            msg = valid ? '✓ Valid Voter ID' : '✗ Format: ABC1234567';
+        } else if (type === 'driving_license') {
+            const dl = raw.toUpperCase().replace(/[\s-]+/g, '');
+            valid = /^[A-Z]{2}[0-9]{2}[0-9A-Z]{9,13}$/.test(dl);
+            msg = valid ? '✓ Valid DL Format' : '✗ Invalid DL Format';
+        } else {
+            valid = raw.length >= 4;
+            msg = valid ? '✓ Recorded' : 'Min 4 chars';
+        }
+
+        badge.style.display = 'inline-flex';
+        badge.textContent = msg;
+        badge.style.background = valid ? '#ECFDF5' : '#FEF2F2';
+        badge.style.color = valid ? '#15803D' : '#DC2626';
+        badge.style.border = valid ? '1px solid #A7F3D0' : '1px solid #FECACA';
+        numEl.style.borderColor = valid ? '#16A34A' : '#EF4444';
+        if (typeof updateLivePreview === 'function') updateLivePreview();
+    }
+
+    function bindKycCard(card) {
+        const typeEl = card.querySelector('.doc-type-select');
+        const numEl = card.querySelector('.doc-number-input');
+        const zone = card.querySelector('.kyc-dropzone');
+        const fileInput = card.querySelector('.kyc-file-input');
+        const emptyBox = card.querySelector('.kyc-dropzone-empty');
+        const previewBox = card.querySelector('.kyc-dropzone-preview');
+        const thumb = card.querySelector('.kyc-thumb');
+        const fileIcon = card.querySelector('.kyc-file-icon');
+        const fileNameEl = card.querySelector('.kyc-file-name');
+        const fileMetaEl = card.querySelector('.kyc-file-meta');
+        const clearBtn = card.querySelector('.kyc-clear-file');
+
+        const updatePlaceholder = () => {
+            if (!typeEl || !numEl) return;
+            const placeholders = {
+                aadhaar: 'e.g. 1234 5678 9012',
+                pan: 'e.g. ABCDE1234F',
+                gst: 'e.g. 27ABCDE1234F1Z5',
+                voter_id: 'e.g. ABC1234567',
+                driving_license: 'e.g. MH1420110062821',
+            };
+            numEl.placeholder = placeholders[typeEl.value] || 'Enter Document ID';
+        };
+
+        if (typeEl) {
+            typeEl.addEventListener('change', () => {
+                updatePlaceholder();
+                validateKycNumber(card);
+            });
+            updatePlaceholder();
+        }
+        if (numEl) {
+            numEl.addEventListener('input', () => validateKycNumber(card));
+            if (numEl.value.trim()) validateKycNumber(card);
+        }
+
+        const handleFile = (file) => {
+            if (!file) return;
+            const allowed = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'];
+            if (!allowed.includes(file.type) && !/\.(pdf|png|jpe?g|webp)$/i.test(file.name)) {
+                alert('Only PDF, PNG, JPG, or WebP files are allowed.');
+                return;
+            }
+            if (file.size > 5 * 1024 * 1024) {
+                alert('File size must be under 5MB.');
+                return;
+            }
+            const sizeKb = file.size >= 1024 * 1024
+                ? `${(file.size / (1024 * 1024)).toFixed(2)} MB`
+                : `${Math.max(1, Math.round(file.size / 1024))} KB`;
+
+            if (fileNameEl) fileNameEl.textContent = file.name;
+            if (fileMetaEl) fileMetaEl.textContent = `${sizeKb} • Ready to upload`;
+            if (emptyBox) emptyBox.style.display = 'none';
+            if (previewBox) previewBox.style.display = 'flex';
+
+            if (file.type.startsWith('image/') && thumb && fileIcon) {
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    thumb.src = ev.target.result;
+                    thumb.style.display = 'block';
+                    fileIcon.style.display = 'none';
+                    if (typeof updateLivePreview === 'function') updateLivePreview();
+                };
+                reader.readAsDataURL(file);
+            } else if (thumb && fileIcon) {
+                thumb.style.display = 'none';
+                fileIcon.style.display = 'flex';
+                fileIcon.textContent = file.name.toLowerCase().endsWith('.pdf') ? 'PDF' : 'DOC';
+                if (typeof updateLivePreview === 'function') updateLivePreview();
+            }
+        };
+
+        if (zone && fileInput) {
+            zone.addEventListener('click', () => fileInput.click());
+            zone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                zone.style.borderColor = '#1D4ED8';
+                zone.style.background = '#EFF6FF';
+            });
+            zone.addEventListener('dragleave', () => {
+                zone.style.borderColor = '#CBD5E1';
+                zone.style.background = '#F8FAFC';
+            });
+            zone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                zone.style.borderColor = '#CBD5E1';
+                zone.style.background = '#F8FAFC';
+                if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                    const dt = new DataTransfer();
+                    dt.items.add(e.dataTransfer.files[0]);
+                    fileInput.files = dt.files;
+                    handleFile(e.dataTransfer.files[0]);
+                }
+            });
+            fileInput.addEventListener('change', () => {
+                if (fileInput.files && fileInput.files[0]) {
+                    handleFile(fileInput.files[0]);
+                }
+            });
+        }
+        if (clearBtn && fileInput) {
+            clearBtn.addEventListener('click', () => fileInput.click());
+        }
+    }
+
+    if (docsContainer) {
+        docsContainer.querySelectorAll('.doc-item-card').forEach(bindKycCard);
     }
 
     // =========================================================================
@@ -2423,5 +3023,121 @@ document.addEventListener('DOMContentLoaded', () => {
     initMap();
     updateLivePreview();
 });
+
+function renderReviewMapInto(elementId) {
+    const mapEl = document.getElementById(elementId);
+    if (!mapEl || typeof google === 'undefined' || !google.maps) return;
+    const lat = parseFloat(document.getElementById('inputLatitude')?.value || document.getElementById('latitude')?.value) || 26.9124;
+    const lng = parseFloat(document.getElementById('inputLongitude')?.value || document.getElementById('longitude')?.value) || 75.7873;
+    const center = { lat, lng };
+
+    const miniMap = new google.maps.Map(mapEl, {
+        center,
+        zoom: 11,
+        mapTypeId: google.maps.MapTypeId.ROADMAP,
+        disableDefaultUI: true,
+        gestureHandling: 'cooperative',
+    });
+
+    new google.maps.Marker({
+        position: center,
+        map: miniMap,
+        title: 'Center Hub Pin',
+    });
+
+    const polyRaw = document.getElementById('coverage_polygon_input')?.value || document.getElementById('coverage_polygon')?.value || '';
+    if (polyRaw) {
+        try {
+            const pts = JSON.parse(polyRaw);
+            if (Array.isArray(pts) && pts.length > 0) {
+                const path = pts.map(p => ({
+                    lat: parseFloat(p.lat !== undefined ? p.lat : p[0]),
+                    lng: parseFloat(p.lng !== undefined ? p.lng : p[1]),
+                })).filter(p => !isNaN(p.lat) && !isNaN(p.lng));
+
+                if (path.length >= 3) {
+                    new google.maps.Polygon({
+                        paths: path,
+                        strokeColor: '#DC2626',
+                        strokeOpacity: 0.9,
+                        strokeWeight: 2.5,
+                        fillColor: '#EF4444',
+                        fillOpacity: 0.18,
+                        map: miniMap,
+                    });
+                } else if (path.length === 2) {
+                    new google.maps.Polyline({
+                        path,
+                        strokeColor: '#DC2626',
+                        strokeWeight: 2.5,
+                        map: miniMap,
+                    });
+                }
+
+                // Draw dotted lines from Center Pin to each boundary vertex + numbered vertex markers
+                path.forEach((pt, idx) => {
+                    new google.maps.Polyline({
+                        path: [center, pt],
+                        strokeColor: '#EF4444',
+                        strokeOpacity: 0,
+                        icons: [{
+                            icon: { path: 'M 0,-1 0,1', strokeOpacity: 0.9, strokeWeight: 2, scale: 3 },
+                            offset: '0',
+                            repeat: '10px',
+                        }],
+                        map: miniMap,
+                    });
+                    new google.maps.Marker({
+                        position: pt,
+                        map: miniMap,
+                        label: {
+                            text: String(idx + 1),
+                            color: '#FFFFFF',
+                            fontSize: '10px',
+                            fontWeight: '800',
+                        },
+                        icon: {
+                            path: google.maps.SymbolPath.CIRCLE,
+                            scale: 9,
+                            fillColor: '#1E3A8A',
+                            fillOpacity: 1,
+                            strokeColor: '#FFFFFF',
+                            strokeWeight: 1.5,
+                        },
+                    });
+                });
+
+                if (path.length > 0) {
+                    const bounds = new google.maps.LatLngBounds();
+                    bounds.extend(center);
+                    path.forEach(p => bounds.extend(p));
+                    miniMap.fitBounds(bounds);
+                }
+            }
+        } catch (_) {}
+    }
+}
+
+function openFullPreviewModal() {
+    const src = document.getElementById('reviewSummaryCard');
+    const body = document.getElementById('fullAppPreviewBody');
+    const modal = document.getElementById('fullAppPreviewBackdrop');
+    if (!src || !body || !modal) return;
+    const clone = src.cloneNode(true);
+    const footer = clone.querySelector('.wizard-footer-actions');
+    if (footer) footer.remove();
+    const clonedMap = clone.querySelector('#step5ReviewMap');
+    if (clonedMap) clonedMap.id = 'previewMiniMap';
+
+    body.innerHTML = '';
+    body.appendChild(clone);
+    modal.style.display = 'flex';
+    setTimeout(() => renderReviewMapInto('previewMiniMap'), 80);
+}
+
+function closeFullPreviewModal() {
+    const modal = document.getElementById('fullAppPreviewBackdrop');
+    if (modal) modal.style.display = 'none';
+}
 </script>
 @endpush

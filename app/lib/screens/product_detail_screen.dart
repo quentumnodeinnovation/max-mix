@@ -31,6 +31,8 @@ class ProductDetailScreen extends StatefulWidget {
 class _ProductDetailScreenState extends State<ProductDetailScreen> {
   final PageController _pageCtrl = PageController();
   int _activeIndex = 0;
+  String? _selectedColorName;
+  String? _overrideColorImageUrl;
   late int _qty;
   late Map<String, int> _ratioSets;
   String? _activeComboGroup;
@@ -203,6 +205,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   Widget build(BuildContext context) {
     final item = widget.item;
     final images = item.allImages;
+    final colorSwatches = item.colorVariants.isNotEmpty
+        ? item.colorVariants
+        : item.colors.map((c) => ColorVariantModel(name: c)).toList();
     bool meetsMin = true;
     String? minErrorRatio;
     int minErrorRequired = 1;
@@ -241,53 +246,71 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     children: [
                       SizedBox(
                         height: 270,
-                        child: images.isEmpty
-                            ? const Center(
-                                child: Icon(Icons.checkroom_rounded, size: 80, color: Color(0xFF2E5AAC)),
+                        child: (_overrideColorImageUrl != null && _overrideColorImageUrl!.isNotEmpty)
+                            ? Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(16),
+                                  child: Container(
+                                    width: double.infinity,
+                                    color: const Color(0xFFF8FAFC),
+                                    child: Image.network(
+                                      _overrideColorImageUrl!,
+                                      fit: BoxFit.contain,
+                                      errorBuilder: (_, _, _) => const Center(
+                                        child: Icon(Icons.broken_image_outlined, size: 48, color: Color(0xFF94A3B8)),
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               )
-                            : Stack(
-                                children: [
-                                  PageView.builder(
-                                    controller: _pageCtrl,
-                                    itemCount: images.length,
-                                    onPageChanged: (idx) => setState(() => _activeIndex = idx),
-                                    itemBuilder: (_, idx) => Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                                      child: ClipRRect(
-                                        borderRadius: BorderRadius.circular(16),
-                                        child: Container(
-                                          color: const Color(0xFFF8FAFC),
-                                          child: Image.network(
-                                            images[idx],
-                                            fit: BoxFit.contain,
-                                            errorBuilder: (_, _, _) => const Center(
-                                              child: Icon(Icons.broken_image_outlined, size: 48, color: Color(0xFF94A3B8)),
+                            : images.isEmpty
+                                ? const Center(
+                                    child: Icon(Icons.checkroom_rounded, size: 80, color: Color(0xFF2E5AAC)),
+                                  )
+                                : Stack(
+                                    children: [
+                                      PageView.builder(
+                                        controller: _pageCtrl,
+                                        itemCount: images.length,
+                                        onPageChanged: (idx) => setState(() => _activeIndex = idx),
+                                        itemBuilder: (_, idx) => Padding(
+                                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                                          child: ClipRRect(
+                                            borderRadius: BorderRadius.circular(16),
+                                            child: Container(
+                                              color: const Color(0xFFF8FAFC),
+                                              child: Image.network(
+                                                images[idx],
+                                                fit: BoxFit.contain,
+                                                errorBuilder: (_, _, _) => const Center(
+                                                  child: Icon(Icons.broken_image_outlined, size: 48, color: Color(0xFF94A3B8)),
+                                                ),
+                                              ),
                                             ),
                                           ),
                                         ),
                                       ),
-                                    ),
+                                      if (images.length > 1)
+                                        Positioned(
+                                          bottom: 18,
+                                          right: 26,
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                            decoration: BoxDecoration(
+                                              color: Colors.black.withValues(alpha: 0.65),
+                                              borderRadius: BorderRadius.circular(999),
+                                            ),
+                                            child: Text(
+                                              '${_activeIndex + 1} / ${images.length}',
+                                              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
                                   ),
-                                  if (images.length > 1)
-                                    Positioned(
-                                      bottom: 18,
-                                      right: 26,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                                        decoration: BoxDecoration(
-                                          color: Colors.black.withValues(alpha: 0.65),
-                                          borderRadius: BorderRadius.circular(999),
-                                        ),
-                                        child: Text(
-                                          '${_activeIndex + 1} / ${images.length}',
-                                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
                       ),
-                      if (images.length > 1)
+                      if (images.isNotEmpty)
                         SizedBox(
                           height: 60,
                           child: ListView.separated(
@@ -296,14 +319,19 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                             itemCount: images.length,
                             separatorBuilder: (_, _) => const SizedBox(width: 8),
                             itemBuilder: (_, idx) {
-                              final selected = idx == _activeIndex;
+                              final selected = _overrideColorImageUrl == null && idx == _activeIndex;
                               return GestureDetector(
                                 onTap: () {
-                                  _pageCtrl.animateToPage(
-                                    idx,
-                                    duration: const Duration(milliseconds: 250),
-                                    curve: Curves.easeOut,
-                                  );
+                                  setState(() => _overrideColorImageUrl = null);
+                                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                                    if (_pageCtrl.hasClients) {
+                                      _pageCtrl.animateToPage(
+                                        idx,
+                                        duration: const Duration(milliseconds: 250),
+                                        curve: Curves.easeOut,
+                                      );
+                                    }
+                                  });
                                 },
                                 child: Container(
                                   width: 60,
@@ -322,6 +350,65 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                             },
                           ),
                         ),
+                      if (colorSwatches.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              'Color: ${_selectedColorName ?? (colorSwatches.first.isHexOnlyName ? 'Color 1' : colorSwatches.first.name)}',
+                              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF334155)),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          height: 44,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            itemCount: colorSwatches.length,
+                            separatorBuilder: (_, _) => const SizedBox(width: 10),
+                            itemBuilder: (_, idx) {
+                              final cv = colorSwatches[idx];
+                              final isSelected = (_selectedColorName != null && _selectedColorName == cv.name) ||
+                                  (_selectedColorName == null && idx == 0);
+                              final thumbUrl = (cv.imageUrl ?? '').trim();
+                              final dotColor = cv.swatchColorValue != null
+                                  ? Color(cv.swatchColorValue!)
+                                  : const Color(0xFF64748B);
+                              return GestureDetector(
+                                onTap: () {
+                                  setState(() {
+                                    _selectedColorName = cv.name;
+                                    _overrideColorImageUrl = thumbUrl.isNotEmpty ? thumbUrl : null;
+                                  });
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.all(3),
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: isSelected ? const Color(0xFF1D4ED8) : const Color(0xFFE2E8F0),
+                                      width: isSelected ? 2.2 : 1,
+                                    ),
+                                  ),
+                                  child: Container(
+                                    width: 28,
+                                    height: 28,
+                                    decoration: BoxDecoration(
+                                      color: dotColor,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(color: Colors.white, width: 1.5),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -364,6 +451,40 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                 ),
                               ),
                             ),
+                            if (item.isForwardItem && item.forwardDeliveryDays != null && item.forwardDeliveryDays! > 0)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEFF6FF),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(color: const Color(0xFF93C5FD)),
+                                ),
+                                child: Text(
+                                  'Delivery: ${item.forwardDeliveryDays} Days',
+                                  style: const TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF1D4ED8),
+                                  ),
+                                ),
+                              ),
+                            if (item.isForwardItem && (item.forwardStatus ?? '').trim().isNotEmpty)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEEF2FF),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(color: const Color(0xFFC7D2FE)),
+                                ),
+                                child: Text(
+                                  item.forwardStatus!.replaceAll('_', ' ').toUpperCase(),
+                                  style: const TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF4338CA),
+                                  ),
+                                ),
+                              ),
                             if (item.category.trim().isNotEmpty)
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),

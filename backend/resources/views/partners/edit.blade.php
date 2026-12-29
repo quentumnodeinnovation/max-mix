@@ -5,51 +5,46 @@
 @section('page_title', 'Edit Partner')
 
 @push('styles')
-<link rel="stylesheet" href="{{ asset('vendor/leaflet/leaflet.css') }}">
 <style>
-    .blink-dot-wrap {
-        position: relative;
-        width: 28px;
-        height: 28px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
+    .profile-sub-toolbar .btn,
+    .profile-sub-toolbar .profile-title-badge,
+    .main-content .enterprise-table-card,
+    .main-content .btn,
+    .main-content .form-control,
+    .main-content input,
+    .main-content select,
+    .main-content textarea,
+    .main-content #partnerEditMap,
+    .pm-edit-search-menu {
+        border-radius: 2px !important;
     }
-    .blink-dot-pulse {
+    .main-content {
+        padding-top: 12px !important;
+    }
+    .pm-edit-search-menu {
         position: absolute;
-        width: 28px;
-        height: 28px;
-        border-radius: 50%;
-        pointer-events: none;
+        top: calc(100% + 4px);
+        left: 0;
+        right: 0;
+        background: #FFFFFF;
+        border: 1px solid #CBD5E1;
+        box-shadow: 0 10px 25px rgba(15, 23, 42, 0.16);
+        z-index: 2500;
+        max-height: 240px;
+        overflow-y: auto;
+        display: none;
     }
-    .blink-dot-core {
-        position: relative;
-        width: 14px;
-        height: 14px;
-        border-radius: 50%;
-        border: 2.5px solid #FFFFFF;
-        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.35);
-        z-index: 2;
+    .pm-edit-search-item {
+        padding: 8px 12px;
+        border-bottom: 1px solid #F1F5F9;
+        cursor: pointer;
+        font-size: 12.5px;
     }
-    .blink-partner .blink-dot-core { background: #16A34A; }
-    .blink-partner .blink-dot-pulse {
-        background: rgba(22, 163, 74, 0.55);
-        animation: pulseRingGreen 1.5s infinite ease-out;
+    .pm-edit-search-item:hover {
+        background: #F8FAFC;
     }
-    .blink-distributor .blink-dot-core { background: #0F172A; }
-    .blink-distributor .blink-dot-pulse {
-        background: rgba(15, 23, 42, 0.45);
-        animation: pulseRingBlack 1.5s infinite ease-out;
-    }
-    @keyframes pulseRingGreen {
-        0% { transform: scale(0.5); opacity: 1; }
-        80% { transform: scale(2.3); opacity: 0; }
-        100% { transform: scale(2.3); opacity: 0; }
-    }
-    @keyframes pulseRingBlack {
-        0% { transform: scale(0.5); opacity: 1; }
-        80% { transform: scale(2.3); opacity: 0; }
-        100% { transform: scale(2.3); opacity: 0; }
+    .pm-edit-search-item:last-child {
+        border-bottom: none;
     }
     .edit-partner-grid {
         display: grid;
@@ -57,9 +52,16 @@
         gap: 18px;
         align-items: start;
     }
+    .partner-edit-map-card {
+        position: sticky;
+        top: 80px;
+    }
     @media (max-width: 980px) {
         .edit-partner-grid {
             grid-template-columns: 1fr;
+        }
+        .partner-edit-map-card {
+            position: static;
         }
     }
 </style>
@@ -99,9 +101,9 @@
     $dRadiusKm = $dist?->radius_km ?? 50;
     $dPolygon = $dist?->coverage_polygon;
 @endphp
-<div class="page-content">
+<div class="page-content" style="padding-top:0;">
     @if ($errors->any())
-        <div style="background:#FEE2E2;border:1px solid #FECACA;color:#991B1B;padding:12px 16px;border-radius:10px;margin-bottom:16px;">
+        <div style="background:#FEE2E2;border:1px solid #FECACA;color:#991B1B;padding:10px 14px;border-radius:2px;margin-bottom:14px;font-size:13px;">
             <ul style="margin:0;padding-left:18px;">
                 @foreach ($errors->all() as $error)
                     <li>{{ $error }}</li>
@@ -114,9 +116,9 @@
         <!-- Left Side: Full Partner Details Form -->
         <div class="enterprise-table-card" style="overflow:hidden;">
             <div style="padding:14px 18px;background:#F8FAFC;border-bottom:1px solid #E2E8F0;font-weight:800;font-size:13.5px;color:#0F172A;">
-                📋 Partner Details &amp; Business Information
+                Partner Details &amp; Business Information
             </div>
-            <form method="POST" action="{{ route('partners.update', $partner) }}" style="padding:18px;">
+            <form id="partnerEditForm" method="POST" action="{{ route('partners.update', $partner) }}" style="padding:18px;">
                 @csrf
                 @method('PUT')
                 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;">
@@ -193,34 +195,29 @@
                     </div>
                 </div>
 
-                <div style="margin-top:20px;padding-top:16px;border-top:1px solid #E2E8F0;display:flex;gap:10px;">
-                    <button type="submit" class="btn btn-primary">Save Partner Changes</button>
-                    <a href="{{ route('partners.index') }}" class="btn btn-outline">Cancel</a>
-                </div>
             </form>
         </div>
 
-        <!-- Right Side: Live Location Map with Blinking Partner & Distributor Dots -->
-        <div class="enterprise-table-card" style="overflow:hidden;">
-            <div style="padding:12px 16px;background:#F8FAFC;border-bottom:1px solid #E2E8F0;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
-                <span style="font-weight:800;font-size:13.5px;color:#0F172A;">📍 Google Maps — Partner &amp; Distributor</span>
-                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                    <span id="distDistanceBadge" style="font-size:11.5px;font-weight:700;color:#1D4ED8;background:#EFF6FF;padding:3px 10px;border-radius:999px;">
-                        {{ $dist ? $dist->name : 'No Distributor Coords' }}
-                    </span>
-                    <button type="button" id="focusPartnerBtn" class="btn btn-outline btn-sm" style="padding:3px 8px;font-size:11px;">Focus Partner</button>
-                    @if ($dLat && $dLng)
-                        <button type="button" id="focusDistBtn" class="btn btn-outline btn-sm" style="padding:3px 8px;font-size:11px;">Focus Distributor</button>
-                    @endif
-                </div>
+        <!-- Right Side: Genuine Google Map with Search -->
+        <div class="enterprise-table-card partner-edit-map-card" style="overflow:visible;">
+            <div style="padding:10px 12px;background:#F8FAFC;border-bottom:1px solid #E2E8F0;position:relative;z-index:20;">
+                <input
+                    type="search"
+                    id="partnerMapSearchInput"
+                    autocomplete="new-password"
+                    class="form-control"
+                    placeholder="Search shop, market, landmark or city to move partner dot..."
+                    style="width:100%;height:38px;padding:6px 10px;border:1px solid #CBD5E1;font-size:13px;background:#FFFFFF;"
+                >
+                <div id="partnerMapSearchResults" class="pm-edit-search-menu"></div>
             </div>
 
-            <div id="partnerEditMap" style="height:440px;width:100%;z-index:1;"></div>
+            <div id="partnerEditMap" style="height:460px;width:100%;z-index:1;"></div>
 
-            <div style="padding:12px 16px;background:#F8FAFC;border-top:1px solid #E2E8F0;display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:12px;color:#334155;">
+            <div style="padding:10px 14px;background:#F8FAFC;border-top:1px solid #E2E8F0;display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:12px;color:#334155;">
                 <div style="display:inline-flex;align-items:center;gap:6px;">
                     <span style="width:11px;height:11px;border-radius:50%;background:#16A34A;display:inline-block;box-shadow:0 0 0 3px rgba(22,163,74,0.22);"></span>
-                    <strong>Partner Location</strong> (Click map to move)
+                    <strong>Partner Location</strong> (Search, click map, or drag dot)
                 </div>
                 @if ($dLat && $dLng)
                     <div style="display:inline-flex;align-items:center;gap:6px;">
@@ -229,152 +226,254 @@
                     </div>
                 @endif
             </div>
+
+            <div style="padding:12px 14px;background:#FFFFFF;border-top:1px solid #E2E8F0;display:flex;gap:10px;justify-content:flex-end;">
+                <a href="{{ route('partners.index') }}" class="btn btn-outline" style="flex:1;justify-content:center;text-align:center;">Cancel</a>
+                <button type="submit" form="partnerEditForm" class="btn btn-primary" style="flex:1.4;justify-content:center;">Save Partner Changes</button>
+            </div>
         </div>
     </div>
 </div>
 @endsection
 
+@php
+    $googleMapsKey = \App\Models\AppSetting::get('google_maps_api_key') ?: (config('services.google.maps_api_key') ?: env('GOOGLE_MAPS_API_KEY', ''));
+@endphp
+
 @push('scripts')
-<script src="{{ asset('vendor/leaflet/leaflet.js') }}"></script>
 <script>
-(function () {
+window.initPartnerEditGoogleMap = function () {
     const pLat = parseFloat(@json((float) $pLat));
     const pLng = parseFloat(@json((float) $pLng));
     const dLat = @json($dLat !== null ? (float) $dLat : null);
     const dLng = @json($dLng !== null ? (float) $dLng : null);
     const dRadiusKm = @json((float) $dRadiusKm);
     const dPolygon = @json($dPolygon);
-
-    const map = L.map('partnerEditMap').setView([pLat, pLng], 13);
-
-    const googleRoad = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
-        subdomains: ['0', '1', '2', '3'],
-        maxZoom: 20,
-        attribution: '&copy; Google Maps'
-    }).addTo(map);
-
-    const googleHybrid = L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
-        subdomains: ['0', '1', '2', '3'],
-        maxZoom: 20,
-        attribution: '&copy; Google Satellite'
-    });
-
-    L.control.layers({ 'Google Map': googleRoad, 'Satellite': googleHybrid }, null, { position: 'topright' }).addTo(map);
-
-    const partnerIcon = L.divIcon({
-        className: '',
-        html: '<div class="blink-dot-wrap blink-partner"><div class="blink-dot-pulse"></div><div class="blink-dot-core"></div></div>',
-        iconSize: [28, 28],
-        iconAnchor: [14, 14]
-    });
-
-    const partnerMarker = L.marker([pLat, pLng], { icon: partnerIcon, draggable: true })
-        .addTo(map)
-        .bindPopup('<strong>{{ addslashes($partner->shop_name) }}</strong><br>Partner Location');
-
     const partnerRadiusM = @json((int) ($partner->distance_radius_checked_m ?? 500));
-    const partner500mCircle = L.circle([pLat, pLng], {
+
+    const mapEl = document.getElementById('partnerEditMap');
+    if (!mapEl || !window.google || !window.google.maps) return;
+
+    const partnerPos = { lat: pLat, lng: pLng };
+    const map = new google.maps.Map(mapEl, {
+        center: partnerPos,
+        zoom: 14,
+        gestureHandling: 'greedy',
+        mapTypeControl: true,
+        streetViewControl: false,
+        fullscreenControl: true,
+    });
+
+    const partnerMarker = new google.maps.Marker({
+        position: partnerPos,
+        map: map,
+        draggable: true,
+        title: @json($partner->shop_name),
+        icon: {
+            path: google.maps.SymbolPath.CIRCLE,
+            scale: 9,
+            fillColor: '#16A34A',
+            fillOpacity: 1,
+            strokeColor: '#FFFFFF',
+            strokeWeight: 2.5,
+        },
+        zIndex: 1000,
+    });
+
+    const partnerCircle = new google.maps.Circle({
+        map: map,
+        center: partnerPos,
         radius: partnerRadiusM,
-        color: '#16A34A',
-        weight: 2,
-        dashArray: '6, 5',
+        strokeColor: '#16A34A',
+        strokeOpacity: 0.85,
+        strokeWeight: 2,
         fillColor: '#22C55E',
-        fillOpacity: 0.12
-    }).addTo(map);
+        fillOpacity: 0.14,
+        clickable: false,
+    });
 
     let connectionLine = null;
 
-    function updateDistanceAndLine(lat, lng) {
-        if (dLat !== null && dLng !== null) {
-            if (connectionLine) {
-                connectionLine.setLatLngs([[dLat, dLng], [lat, lng]]);
-            } else {
-                connectionLine = L.polyline([[dLat, dLng], [lat, lng]], {
-                    color: '#2563EB',
-                    weight: 2,
-                    dashArray: '6, 6'
-                }).addTo(map);
-            }
-            const distMeters = map.distance([dLat, dLng], [lat, lng]);
-            const distKm = (distMeters / 1000).toFixed(2);
-            const badge = document.getElementById('distDistanceBadge');
-            if (badge) {
-                badge.textContent = '{{ addslashes($dist?->name ?? 'Distributor') }} • ' + distKm + ' km away';
-            }
+    function updateConnectionLine(lat, lng) {
+        if (dLat === null || dLng === null) return;
+        const path = [{ lat: dLat, lng: dLng }, { lat: lat, lng: lng }];
+        if (connectionLine) {
+            connectionLine.setPath(path);
+        } else {
+            connectionLine = new google.maps.Polyline({
+                path: path,
+                map: map,
+                strokeColor: '#2563EB',
+                strokeOpacity: 0.85,
+                strokeWeight: 2,
+                clickable: false,
+            });
         }
     }
 
     if (dLat !== null && dLng !== null) {
-        const distIcon = L.divIcon({
-            className: '',
-            html: '<div class="blink-dot-wrap blink-distributor"><div class="blink-dot-pulse"></div><div class="blink-dot-core"></div></div>',
-            iconSize: [28, 28],
-            iconAnchor: [14, 14]
+        const distPos = { lat: dLat, lng: dLng };
+        new google.maps.Marker({
+            position: distPos,
+            map: map,
+            title: @json($dist?->name ?? 'Distributor'),
+            icon: {
+                path: google.maps.SymbolPath.CIRCLE,
+                scale: 8,
+                fillColor: '#0F172A',
+                fillOpacity: 1,
+                strokeColor: '#FFFFFF',
+                strokeWeight: 2.5,
+            },
+            zIndex: 900,
         });
 
-        L.marker([dLat, dLng], { icon: distIcon, zIndexOffset: 900 })
-            .addTo(map)
-            .bindPopup('<strong>{{ addslashes($dist?->name ?? 'Distributor') }}</strong><br>Distributor Hub');
+        const bounds = new google.maps.LatLngBounds();
+        bounds.extend(partnerPos);
+        bounds.extend(distPos);
 
-        let territoryLayer = null;
         if (Array.isArray(dPolygon) && dPolygon.length >= 3) {
-            const polyCoords = dPolygon.map(pt => [parseFloat(pt.lat), parseFloat(pt.lng)]);
-            territoryLayer = L.polygon(polyCoords, {
-                color: '#DC2626',
-                weight: 2.5,
-                fillColor: '#DC2626',
-                fillOpacity: 0.15
-            }).addTo(map);
-        } else {
-            territoryLayer = L.circle([dLat, dLng], {
+            const polyCoords = dPolygon
+                .map(pt => ({ lat: parseFloat(pt.lat), lng: parseFloat(pt.lng) }))
+                .filter(pt => !isNaN(pt.lat) && !isNaN(pt.lng));
+            if (polyCoords.length >= 3) {
+                new google.maps.Polygon({
+                    paths: polyCoords,
+                    map: map,
+                    strokeColor: '#DC2626',
+                    strokeOpacity: 0.9,
+                    strokeWeight: 2.2,
+                    fillColor: '#EF4444',
+                    fillOpacity: 0.14,
+                    clickable: false,
+                });
+                polyCoords.forEach(pt => bounds.extend(pt));
+            }
+        } else if (dRadiusKm > 0) {
+            const distCircle = new google.maps.Circle({
+                map: map,
+                center: distPos,
                 radius: dRadiusKm * 1000,
-                color: '#DC2626',
-                weight: 2.2,
-                fillColor: '#DC2626',
-                fillOpacity: 0.08
-            }).addTo(map);
+                strokeColor: '#DC2626',
+                strokeOpacity: 0.85,
+                strokeWeight: 2,
+                fillColor: '#EF4444',
+                fillOpacity: 0.08,
+                clickable: false,
+            });
+            if (distCircle.getBounds()) bounds.union(distCircle.getBounds());
         }
 
-        updateDistanceAndLine(pLat, pLng);
+        updateConnectionLine(pLat, pLng);
+        map.fitBounds(bounds);
+    }
 
-        // Fit initial screen to show Distributor + entire Area + Partner dot together
-        const group = L.featureGroup([
-            partnerMarker,
-            L.marker([dLat, dLng]),
-            territoryLayer
-        ]);
-        map.fitBounds(group.getBounds(), { padding: [28, 28] });
+    let bounceTimer = null;
 
-        const focusDistBtn = document.getElementById('focusDistBtn');
-        if (focusDistBtn) {
-            focusDistBtn.addEventListener('click', () => map.fitBounds(territoryLayer.getBounds(), { padding: [24, 24] }));
+    function triggerMarkerBounce() {
+        clearTimeout(bounceTimer);
+        partnerMarker.setAnimation(google.maps.Animation.BOUNCE);
+        bounceTimer = setTimeout(() => {
+            partnerMarker.setAnimation(null);
+        }, 1400);
+    }
+
+    function movePartnerDot(lat, lng) {
+        const pos = { lat: Number(lat), lng: Number(lng) };
+        partnerMarker.setPosition(pos);
+        partnerCircle.setCenter(pos);
+        document.getElementById('partnerLatInput').value = pos.lat.toFixed(6);
+        document.getElementById('partnerLngInput').value = pos.lng.toFixed(6);
+        updateConnectionLine(pos.lat, pos.lng);
+        triggerMarkerBounce();
+
+        // Only zoom out / fit bounds if the moved dot is outside the currently visible map screen
+        const currentBounds = map.getBounds();
+        if (currentBounds && !currentBounds.contains(pos)) {
+            const expanded = new google.maps.LatLngBounds();
+            expanded.union(currentBounds);
+            expanded.extend(pos);
+            map.fitBounds(expanded);
         }
     }
 
-    const focusPartnerBtn = document.getElementById('focusPartnerBtn');
-    if (focusPartnerBtn) {
-        focusPartnerBtn.addEventListener('click', () => {
-            const pos = partnerMarker.getLatLng();
-            map.setView([pos.lat, pos.lng], 15);
+    partnerMarker.addListener('dragend', function (e) {
+        movePartnerDot(e.latLng.lat(), e.latLng.lng(), false);
+    });
+
+    map.addListener('click', function (e) {
+        movePartnerDot(e.latLng.lat(), e.latLng.lng(), false);
+    });
+
+    // Search Bar above Map (Google Places via /api/places/search)
+    const searchInput = document.getElementById('partnerMapSearchInput');
+    const resultsMenu = document.getElementById('partnerMapSearchResults');
+    let searchTimer = null;
+
+    function escMapHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    if (searchInput && resultsMenu) {
+        searchInput.addEventListener('input', function () {
+            const q = searchInput.value.trim();
+            clearTimeout(searchTimer);
+            if (q.length < 2) {
+                resultsMenu.style.display = 'none';
+                resultsMenu.innerHTML = '';
+                return;
+            }
+            searchTimer = setTimeout(async () => {
+                try {
+                    const res = await fetch('/api/places/search?q=' + encodeURIComponent(q), {
+                        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                    });
+                    const data = await res.json();
+                    const places = Array.isArray(data.places) ? data.places : [];
+                    if (places.length === 0) {
+                        resultsMenu.innerHTML = '<div style="padding:10px 12px;font-size:12px;color:#64748B;">No matching location found.</div>';
+                        resultsMenu.style.display = 'block';
+                        return;
+                    }
+                    resultsMenu.innerHTML = places
+                        .filter(p => p.latitude && p.longitude)
+                        .map((p) => (
+                            '<div class="pm-edit-search-item" data-lat="' + p.latitude + '" data-lng="' + p.longitude + '" data-name="' + escMapHtml(p.name) + '">' +
+                                '<div style="font-weight:700;color:#0F172A;">' + escMapHtml(p.name) + '</div>' +
+                                (p.address ? '<div style="font-size:11px;color:#64748B;margin-top:2px;">' + escMapHtml(p.address) + '</div>' : '') +
+                            '</div>'
+                        )).join('');
+                    resultsMenu.style.display = 'block';
+                } catch (_) {}
+            }, 250);
+        });
+
+        resultsMenu.addEventListener('click', function (e) {
+            const item = e.target.closest('.pm-edit-search-item');
+            if (!item) return;
+            const lat = parseFloat(item.getAttribute('data-lat'));
+            const lng = parseFloat(item.getAttribute('data-lng'));
+            const name = item.getAttribute('data-name') || '';
+            if (!isNaN(lat) && !isNaN(lng)) {
+                movePartnerDot(lat, lng, true);
+                searchInput.value = name;
+            }
+            resultsMenu.style.display = 'none';
+        });
+
+        document.addEventListener('click', function (e) {
+            if (!e.target.closest('#partnerMapSearchInput') && !e.target.closest('#partnerMapSearchResults')) {
+                resultsMenu.style.display = 'none';
+            }
         });
     }
-
-    function syncInputs(lat, lng) {
-        document.getElementById('partnerLatInput').value = lat.toFixed(6);
-        document.getElementById('partnerLngInput').value = lng.toFixed(6);
-        partner500mCircle.setLatLng([lat, lng]);
-        updateDistanceAndLine(lat, lng);
-    }
-
-    partnerMarker.on('dragend', function (e) {
-        const pos = e.target.getLatLng();
-        syncInputs(pos.lat, pos.lng);
-    });
-
-    map.on('click', function (e) {
-        partnerMarker.setLatLng(e.latlng);
-        syncInputs(e.latlng.lat, e.latlng.lng);
-    });
-})();
+};
 </script>
+@if ($googleMapsKey)
+    <script async defer src="https://maps.googleapis.com/maps/api/js?key={{ urlencode($googleMapsKey) }}&libraries=places&callback=initPartnerEditGoogleMap"></script>
+@endif
 @endpush

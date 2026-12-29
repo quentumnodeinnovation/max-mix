@@ -2,11 +2,6 @@
     <tr class="user-table-row" data-user-id="{{ $user->id }}">
         <td>
             <div class="user-cell-profile">
-                @if ($user->avatarUrl())
-                    <img src="{{ $user->avatarUrl() }}" alt="{{ $user->name }}" class="avatar avatar-md" style="object-fit:cover;">
-                @else
-                    <div class="avatar avatar-md">{{ $user->initials() }}</div>
-                @endif
                 <div class="user-cell-meta">
                     <div class="user-cell-name">
                         <span>{{ $user->name }}</span>
@@ -136,45 +131,16 @@
                                     data-form-id="regenForm_{{ $user->id }}"
                                     data-user-name="{{ $user->name }}"
                                     data-user-code="{{ $user->distributor_code ?: 'Distributor' }}"
-                                    title="Generate New Login ID &amp; Password"
-                                    aria-label="Generate New Login ID &amp; Password"
+                                    title="Change Password"
+                                    aria-label="Change Password"
                                 >
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                                        <path d="m21 2-2 2m-1.5 1.5L16 7l-2-2m-4 4 3 3-7 7H2v-4l7-7Z"/>
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                                        <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
                                     </svg>
                                 </button>
                             </form>
                         @endif
-
-                        <!-- Toggle Verification Action (Icon Only with Modal) -->
-                        <form id="verifyForm_{{ $user->id }}" method="POST" action="{{ route('users.verify', $user) }}" style="display:inline;">
-                            @csrf
-                            @method('PATCH')
-                            <button
-                                type="button"
-                                class="table-action-btn {{ $user->is_verified ? 'action-unverify' : 'action-verify' }}"
-                                data-open-confirm-modal
-                                data-action="{{ $user->is_verified ? 'unverify' : 'verify' }}"
-                                data-form-id="verifyForm_{{ $user->id }}"
-                                data-user-name="{{ $user->name }}"
-                                data-user-code="{{ $user->distributor_code ?: 'Account' }}"
-                                title="{{ $user->is_verified ? 'Revoke verification' : 'Verify & Allow distributor login' }}"
-                                aria-label="{{ $user->is_verified ? 'Revoke verification' : 'Verify & Allow distributor login' }}"
-                            >
-                                @if ($user->is_verified)
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-                                        <line x1="9.5" y1="9" x2="14.5" y2="14"/>
-                                        <line x1="14.5" y1="9" x2="9.5" y2="14"/>
-                                    </svg>
-                                @else
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-                                        <polyline points="9 12 11 14 15 10"/>
-                                    </svg>
-                                @endif
-                            </button>
-                        </form>
 
                         <!-- Toggle Active/Blocked Action (Icon Only with Modal) -->
                         <form id="toggleForm_{{ $user->id }}" method="POST" action="{{ route('users.toggle', $user) }}" style="display:inline;">
@@ -203,28 +169,6 @@
                                 @endif
                             </button>
                         </form>
-
-                        @if ($user->role === 'distributor')
-                            <!-- Set Sales Target Action -->
-                            <button
-                                type="button"
-                                class="table-action-btn"
-                                style="color:#0284c7; border-color:#bae6fd; background:#f0f9ff;"
-                                data-open-target-modal
-                                data-action-url="{{ route('users.target', $user) }}"
-                                data-user-name="{{ $user->name }}"
-                                data-user-code="{{ $user->distributor_code ?: 'Distributor' }}"
-                                data-current-target="{{ (float) ($user->sales_target ?? 0) }}"
-                                title="Set Sales Target (Current: ₹{{ number_format((float) ($user->sales_target ?? 0), 0) }})"
-                                aria-label="Set Sales Target"
-                            >
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                                    <circle cx="12" cy="12" r="9"/>
-                                    <circle cx="12" cy="12" r="5"/>
-                                    <circle cx="12" cy="12" r="1.5" fill="currentColor"/>
-                                </svg>
-                            </button>
-                        @endif
 
                         <!-- Delete Action (Icon Only with Modal) -->
                         <form id="deleteForm_{{ $user->id }}" method="POST" action="{{ route('users.destroy', $user) }}" style="display:inline;">

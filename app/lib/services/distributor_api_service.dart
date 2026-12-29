@@ -776,7 +776,12 @@ class DistributorApiService {
     int perPage = 10,
     String status = 'all',
     String search = '',
+    DateTime? fromDate,
+    DateTime? toDate,
   }) async {
+    String fmtYmd(DateTime d) =>
+        '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
     final params = <String, String>{
       'page': '$page',
       'per_page': '$perPage',
@@ -784,6 +789,12 @@ class DistributorApiService {
     };
     if (search.trim().isNotEmpty) {
       params['search'] = search.trim();
+    }
+    if (fromDate != null) {
+      params['from_date'] = fmtYmd(fromDate);
+    }
+    if (toDate != null) {
+      params['to_date'] = fmtYmd(toDate);
     }
     final uri = Uri.parse('$baseUrl/distributor/purchases').replace(queryParameters: params);
     final res = await http.get(uri, headers: _headers()).timeout(const Duration(seconds: 12));
@@ -1021,6 +1032,88 @@ class DistributorApiService {
       throw Exception(body['message'] ?? 'Places search failed');
     }
     return (body['places'] as List? ?? []).whereType<Map<String, dynamic>>().toList();
+  }
+
+  Future<Map<String, dynamic>> submitExchangeOffer({
+    required int exchangeId,
+    required int clothingItemId,
+    required int quantity,
+    required double offerPrice,
+    String? selectedColor,
+    String? selectedSize,
+    String? message,
+  }) async {
+    final res = await http
+        .post(
+          Uri.parse('$baseUrl/distributor/exchanges/$exchangeId/offers'),
+          headers: _headers(jsonBody: true),
+          body: json.encode({
+            'clothing_item_id': clothingItemId,
+            'quantity': quantity,
+            'offer_price': offerPrice,
+            if (selectedColor != null && selectedColor.isNotEmpty) 'selected_color': selectedColor,
+            if (selectedSize != null && selectedSize.isNotEmpty) 'selected_size': selectedSize,
+            if (message != null && message.trim().isNotEmpty) 'message': message.trim(),
+          }),
+        )
+        .timeout(const Duration(seconds: 12));
+    return _decode(res);
+  }
+
+  Future<Map<String, dynamic>> replyExchangeOffer({
+    required int offerId,
+    required String action, // accept, reject, counter
+    double? offerPrice,
+    String? message,
+  }) async {
+    final res = await http
+        .post(
+          Uri.parse('$baseUrl/distributor/exchange-offers/$offerId/reply'),
+          headers: _headers(jsonBody: true),
+          body: json.encode({
+            'action': action,
+            if (offerPrice != null) 'offer_price': offerPrice,
+            if (message != null && message.trim().isNotEmpty) 'message': message.trim(),
+          }),
+        )
+        .timeout(const Duration(seconds: 12));
+    return _decode(res);
+  }
+
+  Future<Map<String, dynamic>> updateExchangeOfferAddress({
+    required int offerId,
+    required String deliveryAddress,
+    String? lrNumber,
+  }) async {
+    final res = await http
+        .post(
+          Uri.parse('$baseUrl/distributor/exchange-offers/$offerId/address'),
+          headers: _headers(jsonBody: true),
+          body: json.encode({
+            'delivery_address': deliveryAddress,
+            if (lrNumber != null && lrNumber.trim().isNotEmpty) 'lr_number': lrNumber.trim(),
+          }),
+        )
+        .timeout(const Duration(seconds: 12));
+    return _decode(res);
+  }
+
+  Future<Map<String, dynamic>> updateExchangeOfferOrderStatus({
+    required int offerId,
+    required String orderStatus,
+    String? lrNumber,
+  }) async {
+    final res = await http
+        .post(
+          Uri.parse('$baseUrl/distributor/exchange-offers/$offerId/order-status'),
+          headers: _headers(jsonBody: true),
+          body: json.encode({
+            'order_status': orderStatus,
+            if (lrNumber != null && lrNumber.trim().isNotEmpty) 'lr_number': lrNumber.trim(),
+          }),
+        )
+        .timeout(const Duration(seconds: 12));
+    return _decode(res);
   }
 
   Map<String, dynamic> _decode(http.Response res) {

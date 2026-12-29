@@ -13,7 +13,7 @@ import '../widgets/redyon_sub_header.dart';
 import 'agents_list_screen.dart';
 import 'all_partners_table_screen.dart';
 import 'exchange_stock_screen.dart';
-import 'home_dashboard_screen.dart';
+import 'performance_screen.dart';
 import 'make_order_screen.dart';
 import 'make_purchase_screen.dart';
 import 'market_visit_hub_screen.dart';
@@ -123,12 +123,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
           );
           break;
         case 'performance':
-          activeBody = HomeDashboardScreen(
-            onNavigateTab: (idx) {
-              if (idx == 1) _selectFooter(0);
-              if (idx == 2) _selectFooter(1);
-              if (idx == 3) _selectFooter(3);
-            },
+          activeBody = PerformanceOverviewScreen(
+            onBack: () => _selectFooter(2),
           );
           break;
         case 'user_list':
@@ -155,7 +151,10 @@ class _MainShellScreenState extends State<MainShellScreen> {
     final showMainHeader = _footerIndex != 0 &&
         _footerIndex != 1 &&
         _footerIndex != 3 &&
-        !(_footerIndex == 2 && _hubSubView == 'mix_max_order');
+        !(_footerIndex == 2 &&
+            (_hubSubView == 'mix_max_order' ||
+                _hubSubView == 'performance' ||
+                _hubSubView == 'feedback'));
 
     return Scaffold(
       key: _scaffoldKey,
@@ -3102,6 +3101,16 @@ class _FeedbackHubBody extends StatelessWidget {
               const SizedBox(height: 12),
               Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
               const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFFBEB),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: const Color(0xFFFDE68A)),
+                ),
+                child: const Text('COMING SOON', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFFD97706))),
+              ),
+              const SizedBox(height: 8),
               Text(
                 subtitle,
                 textAlign: TextAlign.center,
@@ -3125,148 +3134,152 @@ class _FeedbackHubBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final items = <({
+      String title,
+      String tag,
+      IconData icon,
+      Color accent,
+      Color bg,
+      String desc,
+    })>[
+      (
+        title: 'My Report',
+        tag: 'Daily Reporting',
+        icon: Icons.assignment_turned_in_outlined,
+        accent: const Color(0xFFDC2626),
+        bg: const Color(0xFFFEF2F2),
+        desc: 'Daily reporting, customer feedback and queries will be available soon.',
+      ),
+      (
+        title: 'Item Wise Review',
+        tag: 'Item Review',
+        icon: Icons.inventory_2_outlined,
+        accent: const Color(0xFF1D4ED8),
+        bg: const Color(0xFFEFF6FF),
+        desc: 'Item-wise rating and product quality feedback will be available soon.',
+      ),
+      (
+        title: 'Your Valuable Suggestion',
+        tag: 'Suggestion',
+        icon: Icons.lightbulb_outline_rounded,
+        accent: const Color(0xFFD97706),
+        bg: const Color(0xFFFFFBEB),
+        desc: 'Suggestion submission with details and photo uploads will be available soon.',
+      ),
+      (
+        title: 'Customize Order',
+        tag: 'Custom Request',
+        icon: Icons.edit_note_rounded,
+        accent: const Color(0xFF059669),
+        bg: const Color(0xFFECFDF5),
+        desc: 'Custom order request form with photo uploads will be available soon.',
+      ),
+    ];
+
     return SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(bottom: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(10, 6, 16, 14),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(18)),
-              border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                IconButton(
-                  onPressed: onBack,
-                  icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF334155), size: 18),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                ),
-                const SizedBox(width: 4),
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEFF6FF),
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: const Icon(Icons.rate_review_outlined, color: Color(0xFF1D4ED8), size: 21),
-                ),
-                const SizedBox(width: 10),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'CUSTOMER REVIEW & FEEDBACK',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.3,
-                          color: Color(0xFF0F172A),
-                        ),
-                      ),
-                      SizedBox(height: 2),
-                      Text(
-                        'Your feedback helps us improve and serve you better every day.',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: Color(0xFF64748B), height: 1.25),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+          RedyonSubHeader(
+            title: 'Feedback & Review',
+            icon: Icons.rate_review_outlined,
+            iconColor: const Color(0xFF1D4ED8),
+            iconBgColor: const Color(0xFFEFF6FF),
+            onBack: onBack,
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: _OrderFeatureCard(
-                          title: 'My Report',
-                          description: 'Submit your daily reporting, customer feedback and queries.',
-                          buttonLabel: 'My Report',
-                          icon: Icons.assignment_turned_in_outlined,
-                          accentColor: const Color(0xFFDC2626),
-                          iconBg: const Color(0xFFFEF2F2),
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => const _MyReportScreen()),
-                          ),
+                for (final c in items) ...[
+                  Material(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () => _openComingSoonSheet(context, c.title, c.desc),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFE2E8F0), width: 1.1),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF0F172A).withValues(alpha: 0.03),
+                              blurRadius: 10,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: c.bg,
+                                borderRadius: BorderRadius.circular(13),
+                                border: Border.all(color: c.accent.withValues(alpha: 0.18)),
+                              ),
+                              child: Icon(c.icon, color: c.accent, size: 23),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    c.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF0F172A),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: c.bg,
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      c.tag,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: c.accent,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(9),
+                                border: Border.all(color: const Color(0xFFE2E8F0)),
+                              ),
+                              child: const Icon(
+                                Icons.arrow_forward_ios_rounded,
+                                size: 14,
+                                color: Color(0xFF64748B),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _OrderFeatureCard(
-                          title: 'Item Wise Review',
-                          description: 'Rate and review items you purchase to improve product quality.',
-                          buttonLabel: 'Item Review',
-                          icon: Icons.inventory_2_outlined,
-                          accentColor: const Color(0xFF1D4ED8),
-                          iconBg: const Color(0xFFEFF6FF),
-                          onTap: () => _openComingSoonSheet(
-                            context,
-                            'Item Wise Review',
-                            'Item-wise rating and product quality feedback will be enabled here.',
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: _OrderFeatureCard(
-                          title: 'Your Valuable Suggestion',
-                          description: 'Share suggestions with details and photos for new articles.',
-                          buttonLabel: 'Suggestion',
-                          icon: Icons.lightbulb_outline_rounded,
-                          accentColor: const Color(0xFFD97706),
-                          iconBg: const Color(0xFFFFFBEB),
-                          onTap: () => _openComingSoonSheet(
-                            context,
-                            'Your Valuable Suggestion',
-                            'Suggestion submission with details and photo uploads will be enabled here.',
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _OrderFeatureCard(
-                          title: 'Customize Order',
-                          description: 'Create your customize order with required tools and photo uploads.',
-                          buttonLabel: 'Customize Order',
-                          icon: Icons.edit_note_rounded,
-                          accentColor: const Color(0xFF059669),
-                          iconBg: const Color(0xFFECFDF5),
-                          onTap: () => _openComingSoonSheet(
-                            context,
-                            'Customize Order',
-                            'Custom order request form with photo uploads will be enabled here.',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                  const SizedBox(height: 12),
+                ],
               ],
             ),
           ),

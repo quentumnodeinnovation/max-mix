@@ -119,6 +119,13 @@ class StockController extends Controller
             return response()->json(['success' => false, 'message' => 'Forbidden'], 403);
         }
 
+        if (in_array(strtolower((string) $agent->status), ['disabled', 'blocked'], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This partner is blocked/disabled and cannot receive new orders.',
+            ], 422);
+        }
+
         $distributor = $user->isAdmin() ? $agent->distributor : $user;
         $item = ClothingItem::findOrFail($validated['clothing_item_id']);
 
@@ -159,6 +166,13 @@ class StockController extends Controller
 
         if (! $user->isAdmin() && $agent->distributor_id !== $user->id) {
             return response()->json(['success' => false, 'message' => 'Forbidden'], 403);
+        }
+
+        if (in_array(strtolower((string) $agent->status), ['disabled', 'blocked'], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This partner is blocked/disabled and cannot receive new orders.',
+            ], 422);
         }
 
         $item = ClothingItem::findOrFail($validated['clothing_item_id']);
@@ -210,7 +224,7 @@ class StockController extends Controller
             $query->whereIn('status', ['dispatched', 'dispatch']);
         } elseif ($status === 'completed' || $status === 'delivered') {
             $query->whereIn('status', ['delivered', 'completed']);
-        } elseif (in_array($status, ['cancelled', 'delayed', 'hold'], true)) {
+        } elseif (in_array($status, ['cancelled', 'cancel_request', 'delayed', 'hold'], true)) {
             $query->where('status', $status);
         }
 
@@ -255,6 +269,7 @@ class StockController extends Controller
             'items' => ['required', 'array', 'min:1'],
             'items.*.clothing_item_id' => ['required', 'integer', 'exists:clothing_items,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
+            'items.*.stock_breakdown' => ['nullable', 'array'],
         ]);
 
         $user = $request->user();
@@ -262,6 +277,13 @@ class StockController extends Controller
 
         if (! $user->isAdmin() && $agent->distributor_id !== $user->id) {
             return response()->json(['success' => false, 'message' => 'Forbidden'], 403);
+        }
+
+        if (in_array(strtolower((string) $agent->status), ['disabled', 'blocked'], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This partner is blocked/disabled and cannot receive new orders.',
+            ], 422);
         }
 
         $distributor = $user->isAdmin() ? $agent->distributor : $user;
@@ -285,14 +307,13 @@ class StockController extends Controller
                     }
 
                     if ($itemStockType !== 'forward') {
-                        $this->stockService->transferToAgent(
-                            $distributor,
-                            $agent,
-                            $item,
-                            $qty,
-                            $user,
-                            $validated['notes'] ?? 'Order created from Make Order'
-                        );
+                        $distStock = DistributorStock::where('distributor_id', $distributor->id)
+                            ->where('clothing_item_id', $item->id)
+                            ->first();
+                        $available = $distStock?->quantity ?? 0;
+                        if ($available < $qty) {
+                            throw new InvalidArgumentException("Insufficient distributor stock ({$available} available, {$qty} requested).");
+                        }
                     }
 
                     $lineTotal = $qty * (float) $item->wholesale_price;
@@ -303,6 +324,7 @@ class StockController extends Controller
                         'quantity' => $qty,
                         'unit_price' => (float) $item->wholesale_price,
                         'line_total' => $lineTotal,
+                        'stock_breakdown' => ! empty($row['stock_breakdown']) ? $row['stock_breakdown'] : null,
                     ];
                 }
 
@@ -343,7 +365,7 @@ class StockController extends Controller
                     $order->items()->create($li);
                 }
 
-                return $order->load(['agent:id,shop_name,partner_code,agent_code', 'items.clothingItem']);
+                return $order->load(['agent:id,shop_name,partner_code,agent_code,phone', 'items.clothingItem']);
             });
         } catch (InvalidArgumentException $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
@@ -367,8 +389,10 @@ class StockController extends Controller
         }
 
         $validated = $request->validate([
-            'status' => ['sometimes', 'in:pending,approved,confirmed,hold,cancel_request,cancelled,invoiced,dispatch,dispatched,delivered,delayed,over_delayed'],
+            'status' => ['sometimes', 'in:pending,approved,confirmed,hold,cancel_request,cancelled,returned,invoiced,dispatch,dispatched,delivered,delayed,over_delayed'],
             'status_remark' => ['nullable', 'string', 'max:500'],
+            'courier_name' => ['nullable', 'string', 'max:120'],
+            'lr_number' => ['nullable', 'string', 'max:120'],
             'notes' => ['nullable', 'string', 'max:500'],
             'discount_type' => ['sometimes', 'in:none,percent,amount'],
             'discount_value' => ['sometimes', 'numeric', 'min:0'],
@@ -382,7 +406,58 @@ class StockController extends Controller
             $validated['status'] = 'dispatched';
         }
 
-        $targetStatus = $validated['status'] ?? $order->status;
+        $targetStatus = strtolower((string) ($validated['status'] ?? $order->status));
+        $currentStatus = strtolower((string) $order->status);
+
+        // Rule #3: Distributor cannot advance order past pending before Partner approves via link
+        if (! $user->isAdmin() && isset($validated['status']) && $currentStatus === 'pending' && in_array($targetStatus, ['invoiced', 'dispatched', 'delivered'], true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Partner link se order approve hone ke baad hi billing/dispatch ho sakta hai.',
+            ], 422);
+        }
+
+        // Rule #4: Require Courier Name & LR Number when dispatching
+        if (! $user->isAdmin() && isset($validated['status']) && $targetStatus === 'dispatched') {
+            $courierName = trim((string) ($validated['courier_name'] ?? $order->courier_name ?? ''));
+            $lrNumber = trim((string) ($validated['lr_number'] ?? $order->lr_number ?? ''));
+            if ($courierName === '' || $lrNumber === '') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Dispatch karne ke liye Courier Name aur LR Number dono dalna zaroori hai.',
+                ], 422);
+            }
+            $validated['courier_name'] = $courierName;
+            $validated['lr_number'] = $lrNumber;
+        }
+
+        // Rule #5: Distributor cannot directly mark Delivered — only Partner delivery link can
+        if (! $user->isAdmin() && isset($validated['status']) && $targetStatus === 'delivered' && $currentStatus !== 'delivered') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Delivered sirf Partner ke delivery confirmation link se hi mark hoga. Link share karein.',
+            ], 422);
+        }
+
+        // Rule #6: Non-pending/non-cancelled item edits require an approved, non-expired (24h) one-time Admin Edit Request
+        $approvedEditReq = null;
+        if (! $user->isAdmin() && isset($validated['items']) && ! in_array($currentStatus, ['pending', 'cancelled'], true)) {
+            $approvedEditReq = $order->editRequests()->where('status', 'approved')->latest()->first();
+            if (! $approvedEditReq) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Approved order edit karne ke liye pehle Admin ko Edit Request bhejein.',
+                ], 422);
+            }
+            if ($approvedEditReq->expires_at && now()->gt($approvedEditReq->expires_at)) {
+                $approvedEditReq->update(['status' => 'expired']);
+                return response()->json([
+                    'success' => false,
+                    'message' => '24-hour edit window expire ho chuka hai. Dobara Admin ko Edit Request bhejein.',
+                ], 422);
+            }
+        }
+
         if (isset($validated['status']) && in_array($targetStatus, ['cancelled', 'cancel_request', 'delayed', 'over_delayed', 'hold'], true)) {
             $remark = trim((string) ($validated['status_remark'] ?? ''));
             if ($remark === '') {
@@ -397,7 +472,7 @@ class StockController extends Controller
         }
 
         try {
-            DB::transaction(function () use ($validated, $order, $user) {
+            DB::transaction(function () use ($validated, $order, $user, $approvedEditReq) {
                 $oldStatus = strtolower((string) $order->status);
                 $newStatus = strtolower((string) ($validated['status'] ?? $oldStatus));
 
@@ -405,6 +480,12 @@ class StockController extends Controller
                     $order->load(['items.clothingItem', 'distributor', 'agent']);
                     $distributor = $order->distributor;
                     $agent = $order->agent;
+
+                    $oldTotalItems = (int) $order->total_items;
+                    $oldTotalAmount = (float) $order->total_amount;
+                    $oldItemMap = $order->items->mapWithKeys(fn ($oi) => [
+                        ($oi->clothingItem?->name ?? ('Item #' . $oi->clothing_item_id)) => (int) $oi->quantity,
+                    ])->all();
 
                     // Restore previous non-forward items back to distributor stock (if not already cancelled)
                     if ($oldStatus !== 'cancelled') {
@@ -482,39 +563,31 @@ class StockController extends Controller
                         'shipping_charge' => $shippingCharge,
                         'total_amount' => $grandTotal,
                     ]);
-                } else {
-                    if ($oldStatus !== 'cancelled' && $newStatus === 'cancelled') {
-                        $order->load(['items.clothingItem', 'distributor']);
-                        $distributor = $order->distributor;
-                        foreach ($order->items as $oldItem) {
-                            $clothing = $oldItem->clothingItem;
-                            if ($clothing && ($clothing->stock_type ?? 'ready') !== 'forward' && $distributor) {
-                                $stock = DistributorStock::firstOrCreate(
-                                    ['distributor_id' => $distributor->id, 'clothing_item_id' => $clothing->id],
-                                    ['quantity' => 0]
-                                );
-                                $stock->increment('quantity', $oldItem->quantity);
+                    if ($approvedEditReq) {
+                        $diffParts = [];
+                        $newItemMap = [];
+                        foreach ($lineItems as $li) {
+                            $ciName = ClothingItem::find($li['clothing_item_id'])?->name ?? ('Item #' . $li['clothing_item_id']);
+                            $newItemMap[$ciName] = (int) $li['quantity'];
+                        }
+                        foreach (array_unique(array_merge(array_keys($oldItemMap), array_keys($newItemMap))) as $pName) {
+                            $oQ = $oldItemMap[$pName] ?? 0;
+                            $nQ = $newItemMap[$pName] ?? 0;
+                            if ($oQ !== $nQ) {
+                                $diffParts[] = "{$pName}: {$oQ} → {$nQ} pcs";
                             }
                         }
-                    } elseif ($oldStatus === 'cancelled' && $newStatus !== 'cancelled') {
-                        $order->load(['items.clothingItem', 'distributor', 'agent']);
-                        $distributor = $order->distributor;
-                        $agent = $order->agent;
-                        foreach ($order->items as $oldItem) {
-                            $clothing = $oldItem->clothingItem;
-                            if ($clothing && ($clothing->stock_type ?? 'ready') !== 'forward' && $distributor && $agent) {
-                                $this->stockService->transferToAgent(
-                                    $distributor,
-                                    $agent,
-                                    $clothing,
-                                    $oldItem->quantity,
-                                    $user,
-                                    "Order {$order->order_number} reactivated"
-                                );
-                            }
-                        }
+                        $diffParts[] = "Total Qty: {$oldTotalItems} → {$totalItems} pcs";
+                        $diffParts[] = "Amount: ₹" . number_format($oldTotalAmount, 0) . " → ₹" . number_format($grandTotal, 0);
+                        $approvedEditReq->update([
+                            'status' => 'used',
+                            'used_at' => now(),
+                            'edit_summary' => implode(' | ', $diffParts),
+                        ]);
                     }
-                    $updateData = array_intersect_key($validated, array_flip(['status', 'status_remark', 'notes']));
+                } else {
+                    $this->stockService->syncPartnerOrderStock($order, $oldStatus, $newStatus, $user);
+                    $updateData = array_intersect_key($validated, array_flip(['status', 'status_remark', 'notes', 'courier_name', 'lr_number']));
                     if (in_array($newStatus, ['approved', 'confirmed'], true) && ! $order->approved_at) {
                         $updateData['approved_at'] = now();
                     }
@@ -523,6 +596,14 @@ class StockController extends Controller
                     }
                     if ($newStatus === 'dispatched' && ! $order->dispatched_at) {
                         $updateData['dispatched_at'] = now();
+                    }
+                    if ($newStatus === 'cancel_request') {
+                        $updateData['cancel_request_status'] = 'pending';
+                        $updateData['cancel_request_reason'] = $validated['status_remark'] ?? $order->status_remark;
+                        $updateData['cancel_requested_at'] = now();
+                    }
+                    if ($newStatus === 'cancelled' && $order->cancel_request_status === 'pending') {
+                        $updateData['cancel_request_status'] = 'approved';
                     }
                     if ($newStatus === 'delivered' && ! $order->delivered_at) {
                         $updateData['delivered_at'] = now();
@@ -537,7 +618,7 @@ class StockController extends Controller
         return response()->json([
             'success' => true,
             'message' => "Order {$order->order_number} updated.",
-            'data' => $order->fresh(['agent:id,shop_name,partner_code,agent_code,city', 'items.clothingItem', 'latestEditRequest']),
+            'data' => $order->fresh(['agent:id,shop_name,partner_code,agent_code,city,phone', 'items.clothingItem', 'latestEditRequest']),
         ]);
     }
 

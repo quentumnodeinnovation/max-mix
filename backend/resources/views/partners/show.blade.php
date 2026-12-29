@@ -4,6 +4,22 @@
 @section('breadcrumb', 'Management / Partner / View')
 @section('page_title', 'Partner Profile')
 
+@push('styles')
+<style>
+.profile-sub-toolbar .btn,
+.profile-sub-toolbar .profile-title-badge,
+.main-content .enterprise-table-card,
+.main-content .btn,
+.main-content img,
+.main-content span.badge {
+    border-radius: 2px !important;
+}
+.main-content {
+    padding-top: 12px !important;
+}
+</style>
+@endpush
+
 @section('sub_header')
     @php
         $isDisabled = in_array($partner->status, ['disabled', 'blocked'], true);
@@ -67,53 +83,33 @@
     $isDisabled = in_array($partner->status, ['disabled', 'blocked'], true);
     $isGreen = $partner->is_within_geofence && $partner->verification_status !== 'conflict';
 @endphp
-<div class="page-content">
-    @if (session('success'))
-        <div style="background:#DCFCE7;border:1px solid #86EFAC;color:#166534;padding:12px 16px;border-radius:10px;margin-bottom:16px;font-weight:600;">
-            {{ session('success') }}
-        </div>
-    @endif
-
+<div class="page-content" style="padding-top:0;">
     <!-- Top KPI Cards -->
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-bottom:18px;">
-        <div class="enterprise-table-card" style="padding:16px 18px;display:flex;align-items:center;justify-content:space-between;">
-            <div>
-                <div style="font-size:11.5px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.4px;">Partner ID</div>
-                <div style="font-size:20px;font-weight:800;color:#1D4ED8;margin-top:4px;">{{ $partner->partner_code ?? $partner->agent_code }}</div>
-                <div style="font-size:11px;color:#64748B;margin-top:2px;">Visit: {{ $partner->agent_code }}</div>
-            </div>
-            <div style="width:42px;height:42px;border-radius:12px;background:#EFF6FF;color:#1D4ED8;display:flex;align-items:center;justify-content:center;font-size:19px;">🪪</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-bottom:16px;">
+        <div class="enterprise-table-card" style="padding:14px 16px;border-top:3px solid #2563EB;">
+            <div style="font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.4px;">Partner ID</div>
+            <div style="font-size:19px;font-weight:800;color:#1D4ED8;margin-top:4px;">{{ $partner->partner_code ?? $partner->agent_code }}</div>
+            <div style="font-size:11px;color:#64748B;margin-top:2px;">Visit: {{ $partner->agent_code }}</div>
         </div>
 
-        <div class="enterprise-table-card" style="padding:16px 18px;display:flex;align-items:center;justify-content:space-between;">
-            <div>
-                <div style="font-size:11.5px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.4px;">Distributor</div>
-                <div style="font-size:16px;font-weight:800;color:#0F172A;margin-top:4px;">{{ $partner->distributor->name ?? 'N/A' }}</div>
-                <div style="font-size:11.5px;color:#64748B;margin-top:2px;">{{ $partner->distributor->distributor_code ?? '—' }}</div>
-            </div>
-            <div style="width:42px;height:42px;border-radius:12px;background:#F5F3FF;color:#6D28D9;display:flex;align-items:center;justify-content:center;font-size:19px;">🚚</div>
+        <div class="enterprise-table-card" style="padding:14px 16px;border-top:3px solid #6D28D9;">
+            <div style="font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.4px;">Distributor</div>
+            <div style="font-size:16px;font-weight:800;color:#0F172A;margin-top:4px;">{{ $partner->distributor->name ?? 'N/A' }}</div>
+            <div style="font-size:11.5px;color:#64748B;margin-top:2px;">{{ $partner->distributor->distributor_code ?? '—' }}</div>
         </div>
 
-        <div class="enterprise-table-card" style="padding:16px 18px;display:flex;align-items:center;justify-content:space-between;">
-            <div>
-                <div style="font-size:11.5px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.4px;">Partner Type</div>
-                <div style="font-size:17px;font-weight:800;color:#0F172A;margin-top:4px;">{{ $partner->partner_type ?? 'Partner' }}</div>
-                <div style="font-size:11px;color:#64748B;margin-top:2px;">Added {{ optional($partner->partner_added_at ?? $partner->created_at)->format('d M Y') }}</div>
-            </div>
-            <div style="width:42px;height:42px;border-radius:12px;background:#F0FDF4;color:#16A34A;display:flex;align-items:center;justify-content:center;font-size:19px;">🏪</div>
+        <div class="enterprise-table-card" style="padding:14px 16px;border-top:3px solid #16A34A;">
+            <div style="font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.4px;">Partner Type</div>
+            <div style="font-size:16px;font-weight:800;color:#0F172A;margin-top:4px;">{{ $partner->partner_type ?? 'Partner' }}</div>
+            <div style="font-size:11px;color:#64748B;margin-top:2px;">Added {{ optional($partner->partner_added_at ?? $partner->created_at)->format('d M Y') }}</div>
         </div>
 
-        <div class="enterprise-table-card" style="padding:16px 18px;display:flex;align-items:center;justify-content:space-between;">
-            <div>
-                <div style="font-size:11.5px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.4px;">Visit Verification</div>
-                <div style="font-size:16px;font-weight:800;color:{{ $isGreen ? '#15803D' : '#B45309' }};margin-top:4px;">
-                    {{ $isGreen ? 'Green (Redyon)' : 'Yellow (Admin Approved)' }}
-                </div>
-                <div style="font-size:11px;color:#64748B;margin-top:2px;">Radius checked: {{ $partner->distance_radius_checked_m ?? 500 }}m</div>
+        <div class="enterprise-table-card" style="padding:14px 16px;border-top:3px solid {{ $isGreen ? '#16A34A' : '#D97706' }};">
+            <div style="font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.4px;">Visit Verification</div>
+            <div style="font-size:15.5px;font-weight:800;color:{{ $isGreen ? '#15803D' : '#B45309' }};margin-top:4px;">
+                {{ $isGreen ? 'Green (Within Area)' : 'Yellow (Admin Approved)' }}
             </div>
-            <div style="width:42px;height:42px;border-radius:12px;background:{{ $isGreen ? '#DCFCE7' : '#FEF3C7' }};color:{{ $isGreen ? '#15803D' : '#B45309' }};display:flex;align-items:center;justify-content:center;font-size:19px;">
-                {{ $isGreen ? '✓' : '★' }}
-            </div>
+            <div style="font-size:11px;color:#64748B;margin-top:2px;">Radius checked: {{ $partner->distance_radius_checked_m ?? 500 }}m</div>
         </div>
     </div>
 

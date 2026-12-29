@@ -14,11 +14,25 @@ class ProductCategoryController extends Controller
 {
     public function index(Request $request): View
     {
-        $categories = ProductCategory::orderBy('name')->get();
+        $search = trim((string) $request->query('search', ''));
+        $fromDate = trim((string) $request->query('from_date', ''));
+        $toDate = trim((string) $request->query('to_date', ''));
 
-        return view('master.categories', [
-            'categories' => $categories,
-        ]);
+        $query = ProductCategory::orderBy('name');
+
+        if ($search !== '') {
+            $query->where('name', 'like', "%{$search}%");
+        }
+        if ($fromDate !== '') {
+            $query->whereDate('created_at', '>=', $fromDate);
+        }
+        if ($toDate !== '') {
+            $query->whereDate('created_at', '<=', $toDate);
+        }
+
+        $categories = $query->get();
+
+        return view('master.categories', compact('categories', 'search', 'fromDate', 'toDate'));
     }
 
     public function store(Request $request): RedirectResponse|JsonResponse
@@ -37,7 +51,14 @@ class ProductCategoryController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Category "' . $category->name . '" added successfully.',
-                'data' => $category,
+                'data' => [
+                    'id' => $category->id,
+                    'name' => $category->name,
+                    'is_active' => (bool) $category->is_active,
+                    'update_url' => route('master.categories.update', $category),
+                    'toggle_url' => route('master.categories.toggle', $category),
+                    'destroy_url' => route('master.categories.destroy', $category),
+                ],
             ]);
         }
 

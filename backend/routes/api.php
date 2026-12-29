@@ -126,6 +126,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/distributor/exchanges/{exchange}/respond', [StockExchangeController::class, 'respond']);
     Route::post('/distributor/exchanges/{exchange}/status', [StockExchangeController::class, 'updateSaleStatus']);
     Route::delete('/distributor/exchanges/{exchange}', [StockExchangeController::class, 'cancel']);
+    Route::post('/distributor/exchanges/{exchange}/offers', [StockExchangeController::class, 'submitOffer']);
+    Route::post('/distributor/exchange-offers/{offer}/reply', [StockExchangeController::class, 'replyOffer']);
+    Route::post('/distributor/exchange-offers/{offer}/address', [StockExchangeController::class, 'updateOfferOrderAddress']);
+    Route::post('/distributor/exchange-offers/{offer}/order-status', [StockExchangeController::class, 'updateOfferOrderStatus']);
 
     // User & Distributor Management
     Route::get('/users', [UserController::class, 'index']);

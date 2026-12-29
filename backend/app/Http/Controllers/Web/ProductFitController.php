@@ -14,11 +14,24 @@ class ProductFitController extends Controller
 {
     public function index(Request $request): View
     {
-        $fits = ProductFit::orderBy('name')->get();
+        $search = trim((string) $request->query('search', ''));
+        $fromDate = trim((string) $request->query('from_date', ''));
+        $toDate = trim((string) $request->query('to_date', ''));
 
-        return view('master.fits', [
-            'fits' => $fits,
-        ]);
+        $query = ProductFit::orderBy('name');
+        if ($search !== '') {
+            $query->where('name', 'like', "%{$search}%");
+        }
+        if ($fromDate !== '') {
+            $query->whereDate('created_at', '>=', $fromDate);
+        }
+        if ($toDate !== '') {
+            $query->whereDate('created_at', '<=', $toDate);
+        }
+
+        $fits = $query->get();
+
+        return view('master.fits', compact('fits', 'search', 'fromDate', 'toDate'));
     }
 
     public function store(Request $request): RedirectResponse|JsonResponse
@@ -37,7 +50,14 @@ class ProductFitController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Fit "' . $fit->name . '" added successfully.',
-                'data' => $fit,
+                'data' => [
+                    'id' => $fit->id,
+                    'name' => $fit->name,
+                    'is_active' => (bool) $fit->is_active,
+                    'update_url' => route('master.fits.update', $fit),
+                    'toggle_url' => route('master.fits.toggle', $fit),
+                    'destroy_url' => route('master.fits.destroy', $fit),
+                ],
             ]);
         }
 

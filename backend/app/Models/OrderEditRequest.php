@@ -15,10 +15,15 @@ class OrderEditRequest extends Model
         'admin_notes',
         'reviewed_by',
         'reviewed_at',
+        'expires_at',
+        'used_at',
+        'edit_summary',
     ];
 
     protected $casts = [
         'reviewed_at' => 'datetime',
+        'expires_at' => 'datetime',
+        'used_at' => 'datetime',
     ];
 
     public function order(): BelongsTo

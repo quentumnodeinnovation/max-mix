@@ -48,6 +48,15 @@ class DistributorPurchaseController extends Controller
             });
         }
 
+        $fromDate = trim((string) $request->query('from_date', ''));
+        $toDate = trim((string) $request->query('to_date', ''));
+        if ($fromDate !== '') {
+            $query->whereDate('created_at', '>=', $fromDate);
+        }
+        if ($toDate !== '') {
+            $query->whereDate('created_at', '<=', $toDate);
+        }
+
         $paginated = $query->paginate($perPage);
 
         return response()->json([
@@ -98,7 +107,7 @@ class DistributorPurchaseController extends Controller
                 ];
             }
 
-            $purchaseNumber = 'PUR-' . now()->format('Ymd') . '-' . strtoupper(substr(uniqid(), -4));
+            $purchaseNumber = DistributorPurchase::generateNextPurchaseNumber();
             $purchase = DistributorPurchase::create([
                 'purchase_number' => $purchaseNumber,
                 'distributor_id' => $user->id,

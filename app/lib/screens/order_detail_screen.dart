@@ -1,21 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:url_launcher/url_launcher.dart';
+
 import '../utils/po_pdf_downloader.dart';
 import '../utils/status_master.dart';
-import '../widgets/redyon_header.dart';
+import '../widgets/redyon_sub_header.dart';
 import 'make_order_screen.dart';
 
 class OrderDetailScreen extends StatelessWidget {
   final Map<String, dynamic> order;
   final VoidCallback? onStatusTap;
   final VoidCallback? onOrderUpdated;
+  final VoidCallback? onHoldTap;
+  final VoidCallback? onCancelRequestTap;
+  final VoidCallback? onGenerateBillTap;
+  final VoidCallback? onDispatchTap;
+  final VoidCallback? onResumeTap;
 
   const OrderDetailScreen({
     super.key,
     required this.order,
     this.onStatusTap,
     this.onOrderUpdated,
+    this.onHoldTap,
+    this.onCancelRequestTap,
+    this.onGenerateBillTap,
+    this.onDispatchTap,
+    this.onResumeTap,
   });
 
   String _fmtDateTime(String? raw) {
@@ -61,7 +73,7 @@ class OrderDetailScreen extends StatelessWidget {
       backgroundColor: const Color(0xFFF6F8FC),
       body: Column(
         children: [
-          RedyonHeader(
+          RedyonSubHeader(
             title: orderNo,
             icon: Icons.description_outlined,
             iconColor: const Color(0xFF1D4ED8),
@@ -334,61 +346,262 @@ class OrderDetailScreen extends StatelessWidget {
             color: Colors.white,
             border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
           ),
-          child: Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () async {
-                    await Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => MakeOrderScreen(initialOrder: order)),
-                    );
-                    onOrderUpdated?.call();
-                    if (context.mounted) Navigator.of(context).pop();
-                  },
-                  icon: const Icon(Icons.edit_outlined, size: 17),
-                  label: const Text('Edit', style: TextStyle(fontWeight: FontWeight.w700)),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF1D4ED8),
-                    side: const BorderSide(color: Color(0xFFBFDBFE)),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                ),
-              ),
-              if (onStatusTap != null) ...[
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton.icon(
+          child: Builder(
+            builder: (_) {
+              final st = (order['status'] ?? 'pending').toString().toLowerCase();
+              final rawPhone = (agent?['phone'] ?? '').toString().replaceAll(RegExp(r'\D+'), '');
+              Future<void> launchWa(bool isDelivery) async {
+                if (rawPhone.length < 10) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Partner mobile number is not available.')),
+                  );
+                  return;
+                }
+                final phone10 = rawPhone.substring(rawPhone.length - 10);
+                final link = isDelivery
+                    ? (order['delivery_confirm_url'] ?? '').toString()
+                    : (order['approval_url'] ?? '').toString();
+                final msg = isDelivery
+                    ? 'Hello ${agent?['shop_name'] ?? 'Partner'},\nYour REDYON order $orderNo ($totalPcs pcs, ₹${total.toStringAsFixed(0)}) has been dispatched!\nPlease open this link & verify your registered mobile number ($phone10) to confirm delivery:\n$link'
+                    : 'Hello ${agent?['shop_name'] ?? 'Partner'},\nYour REDYON order $orderNo ($totalPcs pcs, ₹${total.toStringAsFixed(0)}) is pending your approval.\nPlease open this link & verify your registered mobile number ($phone10) to Approve or Reject:\n$link';
+                await launchUrl(Uri.parse('https://wa.me/91$phone10?text=${Uri.encodeComponent(msg)}'), mode: LaunchMode.externalApplication);
+              }
+
+              if (st == 'pending') {
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: () => launchWa(false),
+                        icon: const Icon(Icons.chat_rounded, size: 17),
+                        label: const Text('Send Approval on WhatsApp', style: TextStyle(fontWeight: FontWeight.w700)),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF16A34A),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () async {
+                              await Navigator.of(context).push(
+                                MaterialPageRoute(builder: (_) => MakeOrderScreen(initialOrder: order)),
+                              );
+                              onOrderUpdated?.call();
+                              if (context.mounted) Navigator.of(context).pop();
+                            },
+                            icon: const Icon(Icons.edit_outlined, size: 17),
+                            label: const Text('Edit', style: TextStyle(fontWeight: FontWeight.w700)),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFF1D4ED8),
+                              side: const BorderSide(color: Color(0xFFBFDBFE)),
+                              padding: const EdgeInsets.symmetric(vertical: 11),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () => _downloadPoPdf(context, orderId, orderNo),
+                            icon: const Icon(Icons.download_rounded, size: 17),
+                            label: const Text('Download PO', style: TextStyle(fontWeight: FontWeight.w700)),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFF0F172A),
+                              side: const BorderSide(color: Color(0xFFCBD5E1)),
+                              padding: const EdgeInsets.symmetric(vertical: 11),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                );
+              }
+              if (st == 'approved' || st == 'confirmed') {
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        if (onHoldTap != null)
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () {
+                                Navigator.of(context).pop();
+                                onHoldTap!();
+                              },
+                              icon: const Icon(Icons.pause_circle_outline_rounded, size: 16),
+                              label: const Text('Hold', style: TextStyle(fontWeight: FontWeight.w700)),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFFD97706),
+                                side: const BorderSide(color: Color(0xFFFDE68A)),
+                                padding: const EdgeInsets.symmetric(vertical: 11),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
+                            ),
+                          ),
+                        if (onHoldTap != null && onCancelRequestTap != null) const SizedBox(width: 8),
+                        if (onCancelRequestTap != null)
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () {
+                                Navigator.of(context).pop();
+                                onCancelRequestTap!();
+                              },
+                              icon: const Icon(Icons.cancel_outlined, size: 16),
+                              label: const Text('Cancel Req', style: TextStyle(fontWeight: FontWeight.w700)),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFFDC2626),
+                                side: const BorderSide(color: Color(0xFFFECACA)),
+                                padding: const EdgeInsets.symmetric(vertical: 11),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: () {
+                          Navigator.of(context).pop();
+                          if (onGenerateBillTap != null) {
+                            onGenerateBillTap!();
+                          } else {
+                            _downloadPoPdf(context, orderId, orderNo);
+                          }
+                        },
+                        icon: const Icon(Icons.receipt_long_rounded, size: 17),
+                        label: const Text('Generate Bill & Move to Dispatch', style: TextStyle(fontWeight: FontWeight.w700)),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF1D4ED8),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              }
+              if (st == 'hold') {
+                return Row(
+                  children: [
+                    if (onCancelRequestTap != null)
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            onCancelRequestTap!();
+                          },
+                          icon: const Icon(Icons.cancel_outlined, size: 16),
+                          label: const Text('Cancel Req', style: TextStyle(fontWeight: FontWeight.w700)),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFFDC2626),
+                            side: const BorderSide(color: Color(0xFFFECACA)),
+                            padding: const EdgeInsets.symmetric(vertical: 11),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                        ),
+                      ),
+                    if (onCancelRequestTap != null && onResumeTap != null) const SizedBox(width: 8),
+                    if (onResumeTap != null)
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            onResumeTap!();
+                          },
+                          icon: const Icon(Icons.play_arrow_rounded, size: 17),
+                          label: const Text('Resume Order', style: TextStyle(fontWeight: FontWeight.w700)),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF16A34A),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              }
+              if (st == 'invoiced' && onDispatchTap != null) {
+                return SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
                     onPressed: () {
                       Navigator.of(context).pop();
-                      onStatusTap!();
+                      onDispatchTap!();
                     },
-                    icon: const Icon(Icons.published_with_changes_rounded, size: 17),
-                    label: const Text('Status', style: TextStyle(fontWeight: FontWeight.w700)),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF7B1FA2),
-                      side: const BorderSide(color: Color(0xFFE9D5FF)),
+                    icon: const Icon(Icons.local_shipping_outlined, size: 17),
+                    label: const Text('Dispatch Order', style: TextStyle(fontWeight: FontWeight.w700)),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF7C3AED),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                   ),
-                ),
-              ],
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 2,
-                child: FilledButton.icon(
-                  onPressed: () => _downloadPoPdf(context, orderId, orderNo),
-                  icon: const Icon(Icons.download_rounded, size: 18),
-                  label: const Text('Download PO', style: TextStyle(fontWeight: FontWeight.w700)),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF16A34A),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                );
+              }
+              if (st == 'dispatched') {
+                return SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () => launchWa(true),
+                    icon: const Icon(Icons.chat_rounded, size: 17),
+                    label: const Text('Send Delivery Link on WhatsApp', style: TextStyle(fontWeight: FontWeight.w700)),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF16A34A),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
                   ),
-                ),
-              ),
-            ],
+                );
+              }
+              return Row(
+                children: [
+                  if (onStatusTap != null) ...[
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.of(context).pop();
+                          onStatusTap!();
+                        },
+                        icon: const Icon(Icons.published_with_changes_rounded, size: 17),
+                        label: const Text('Status', style: TextStyle(fontWeight: FontWeight.w700)),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF7B1FA2),
+                          side: const BorderSide(color: Color(0xFFE9D5FF)),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  Expanded(
+                    flex: 2,
+                    child: FilledButton.icon(
+                      onPressed: () => _downloadPoPdf(context, orderId, orderNo),
+                      icon: const Icon(Icons.download_rounded, size: 18),
+                      label: const Text('Download PO', style: TextStyle(fontWeight: FontWeight.w700)),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF16A34A),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
